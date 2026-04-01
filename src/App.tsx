@@ -1,14 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import SymptomEvaluator from './SymptomEvaluator';
 import { 
-  Rocket, 
-  PlayCircle, 
-  Lightbulb, 
-  Settings, 
   ArrowRight, 
   CheckCircle2, 
   UserCircle,
   Coins,
-  MousePointer2,
   LayoutDashboard,
   Trophy,
   Scale,
@@ -27,363 +23,1476 @@ import {
   Dumbbell,
   Gem,
   HelpCircle,
-  Bolt,
+  Settings,
+  ChevronDown,
   Filter,
-  ChevronDown
+  MousePointer2,
+  Eye,
+  Sliders,
+  Code2,
+  Play,
+  ChevronRight,
+  ArrowUpRight,
+  Sparkles,
+  Lock,
+  Unlock,
+  Activity,
+  Terminal,
+  Hash,
+  Minus
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useInView } from 'motion/react';
 
-// --- Icons & Components ---
+// ─── Scroll Reveal Wrapper ──────────────────────────────────────
+const Reveal = ({ children, delay = 0, className = '', ...rest }: { children: React.ReactNode; delay?: number; className?: string } & React.HTMLAttributes<HTMLDivElement>) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const isInView = useInView(ref, { once: true, margin: "-60px" });
 
-const VisibilityIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-eye"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0z"/><circle cx="12" cy="12" r="3"/></svg>
+  return (
+    <motion.div
+      ref={ref}
+      initial={{ opacity: 0, y: 24 }}
+      animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
+      transition={{ duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+};
+
+// ─── Section Label Component ────────────────────────────────────
+const SectionLabel = ({ text }: { text: string }) => (
+  <span className="inline-block text-[11px] font-semibold tracking-[0.2em] uppercase text-secondary mb-6">
+    {text}
+  </span>
 );
 
-const TuneIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-sliders-horizontal"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="12" x2="12" y1="18" y2="22"/></svg>
+// ─── Navbar ─────────────────────────────────────────────────────
+const Navbar = ({ onEnterDashboard }: { onEnterDashboard: () => void }) => {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 20);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  return (
+    <header
+      className={`fixed top-0 z-50 w-full transition-all duration-300 ${
+        scrolled
+          ? 'bg-white/80 backdrop-blur-xl border-b border-border shadow-[0_1px_3px_rgba(0,0,0,0.04)]'
+          : 'bg-transparent'
+      }`}
+    >
+      <nav className="flex justify-between items-center px-6 lg:px-10 py-4 w-full max-w-[1400px] mx-auto">
+        <div className="flex items-center gap-12">
+          <span className="text-[18px] font-[800] tracking-[-0.02em] text-primary select-none">
+            OERS
+          </span>
+          <div className="hidden md:flex items-center gap-8">
+            <button onClick={onEnterDashboard} className="text-[14px] text-secondary hover:text-primary transition-colors duration-200 font-medium">
+              Dashboard
+            </button>
+            <a href="#leaderboard" className="text-[14px] text-secondary hover:text-primary transition-colors duration-200 font-medium">
+              Leaderboard
+            </a>
+            <a href="#rules" className="text-[14px] text-secondary hover:text-primary transition-colors duration-200 font-medium">
+              Rules
+            </a>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <button className="hidden sm:inline-flex text-[13px] font-medium text-secondary hover:text-primary transition-colors px-4 py-2 rounded-lg hover:bg-surface">
+            Log in
+          </button>
+          <button className="w-9 h-9 rounded-full border border-border flex items-center justify-center text-secondary hover:text-primary hover:border-primary/30 transition-all duration-200">
+            <UserCircle size={18} />
+          </button>
+        </div>
+      </nav>
+    </header>
+  );
+};
+
+// ─── Hero Section ───────────────────────────────────────────────
+const HeroSection = ({ onEnterDashboard }: { onEnterDashboard: () => void }) => (
+  <section className="relative min-h-screen flex flex-col items-center justify-center pt-20 pb-16 overflow-hidden">
+    {/* Subtle background dots */}
+    <div className="absolute inset-0 dot-grid opacity-40 pointer-events-none" />
+    
+    {/* Subtle radial glow */}
+    <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[600px] bg-gradient-radial from-gray-100/80 to-transparent rounded-full blur-3xl pointer-events-none" />
+
+    <motion.div
+      initial={{ opacity: 0, y: 30 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+      className="relative z-10 text-center px-6 max-w-4xl mx-auto"
+    >
+      {/* Chip */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2, duration: 0.5 }}
+      >
+        <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-border bg-white text-[11px] font-semibold tracking-[0.15em] uppercase text-secondary mb-10">
+          <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+          Open Reward Infrastructure
+        </span>
+      </motion.div>
+
+      {/* Main Heading */}
+      <h1 className="text-[clamp(48px,8vw,80px)] font-[800] tracking-[-0.04em] leading-[1.05] mb-8">
+        <span className="text-gradient-bw">Build. Act.</span>
+        <br />
+        <span className="text-gradient-bw">Earn. Compete.</span>
+      </h1>
+
+      {/* Subheading */}
+      <p className="text-[clamp(16px,2vw,20px)] text-secondary max-w-2xl mx-auto mb-14 leading-relaxed font-normal">
+        The first reward system where every point is explainable,
+        visible, and fully configurable.
+      </p>
+
+      {/* CTA Buttons */}
+      <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+        <motion.button
+          whileHover={{ y: -2, boxShadow: '0 8px 30px rgba(0,0,0,0.12)' }}
+          whileTap={{ scale: 0.98 }}
+          onClick={onEnterDashboard}
+          className="px-8 py-4 bg-primary text-white font-semibold rounded-xl text-[15px] transition-all duration-300 flex items-center gap-2.5 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+        >
+          Start Building
+          <ArrowRight size={18} />
+        </motion.button>
+        <motion.button
+          whileHover={{ y: -2 }}
+          whileTap={{ scale: 0.98 }}
+          className="px-8 py-4 bg-white text-primary font-semibold rounded-xl border border-border text-[15px] transition-all duration-300 flex items-center gap-2.5 hover:border-primary/30 hover:shadow-[0_4px_12px_rgba(0,0,0,0.04)]"
+        >
+          See How It Works
+          <Play size={16} />
+        </motion.button>
+      </div>
+    </motion.div>
+
+    {/* Hero Visual - Terminal Preview */}
+    <motion.div
+      initial={{ opacity: 0, y: 40 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.5, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+      className="mt-20 w-full max-w-4xl px-6 relative z-10"
+    >
+      <div className="rounded-2xl overflow-hidden border border-border bg-white shadow-[0_20px_60px_rgba(0,0,0,0.06)]">
+        {/* Browser chrome */}
+        <div className="flex items-center px-5 py-3.5 bg-surface border-b border-border gap-2">
+          <div className="flex gap-2">
+            <div className="w-3 h-3 rounded-full bg-[#e5e7eb]" />
+            <div className="w-3 h-3 rounded-full bg-[#e5e7eb]" />
+            <div className="w-3 h-3 rounded-full bg-[#e5e7eb]" />
+          </div>
+          <div className="ml-4 flex-1 flex justify-center">
+            <div className="px-4 py-1.5 bg-white rounded-lg text-[12px] font-mono text-secondary border border-border-light">
+              oers.config / reward-engine.json
+            </div>
+          </div>
+        </div>
+
+        {/* Terminal content */}
+        <div className="p-8 bg-[#0a0a0a] font-mono text-[13px] leading-relaxed">
+          <div className="text-gray-500 mb-1">// reward-engine.json — fully configurable</div>
+          <div className="text-gray-300">{'{'}</div>
+          <div className="ml-4">
+            <span className="text-gray-400">"actions"</span>
+            <span className="text-gray-500">: {'{'}</span>
+          </div>
+          <div className="ml-8">
+            <span className="text-gray-400">"daily_login"</span>
+            <span className="text-gray-500">: </span>
+            <span className="text-white font-semibold">10</span>
+            <span className="text-gray-500">,</span>
+          </div>
+          <div className="ml-8">
+            <span className="text-gray-400">"easy_task"</span>
+            <span className="text-gray-500">:&nbsp;&nbsp;&nbsp; </span>
+            <span className="text-white font-semibold">25</span>
+            <span className="text-gray-500">,</span>
+          </div>
+          <div className="ml-8">
+            <span className="text-gray-400">"medium_task"</span>
+            <span className="text-gray-500">: </span>
+            <span className="text-white font-semibold">50</span>
+            <span className="text-gray-500">,</span>
+          </div>
+          <div className="ml-8">
+            <span className="text-gray-400">"hard_task"</span>
+            <span className="text-gray-500">:&nbsp;&nbsp; </span>
+            <span className="text-white font-semibold">100</span>
+          </div>
+          <div className="ml-4 text-gray-500">{'}'}</div>
+          <div className="text-gray-300">{'}'}</div>
+          <div className="mt-4 text-gray-500 flex items-center gap-2">
+            <span className="text-gray-600">▸</span>
+            <span>ready</span>
+            <span className="cursor-blink text-white">▊</span>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  </section>
 );
 
-const FunctionsIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-sigma"><path d="M18 7V5a2 2 0 0 0-2-2H6.5a2 2 0 0 0-2 2 2 2 0 0 0 2 2H10l4 5-4 5H6.5a2 2 0 0 0-2 2 2 2 0 0 0 2 2H16a2 2 0 0 0 2-2v-2"/></svg>
+// ─── "What This Is" Section ─────────────────────────────────────
+const ClaritySection = () => (
+  <section className="py-28 lg:py-36 px-6 bg-white">
+    <div className="max-w-[1200px] mx-auto">
+      <div className="grid lg:grid-cols-2 gap-16 lg:gap-24 items-center">
+        <Reveal>
+          <SectionLabel text="What This Is" />
+          <h2 className="text-[clamp(28px,4vw,42px)] font-[800] tracking-[-0.03em] leading-[1.15] text-primary">
+            Not just another
+            <br />reward system.
+          </h2>
+        </Reveal>
+
+        <Reveal delay={0.15}>
+          <div className="space-y-8">
+            <div className="flex gap-5">
+              <div className="mt-1 shrink-0">
+                <div className="w-10 h-10 rounded-lg border border-border flex items-center justify-center">
+                  <Lock size={18} className="text-secondary" />
+                </div>
+              </div>
+              <div>
+                <h3 className="text-[16px] font-semibold text-primary mb-1.5">Traditional Systems</h3>
+                <p className="text-[15px] text-secondary leading-relaxed">
+                  Points appear magically. No explanation. No formula. No way to verify. A complete black box that breeds distrust.
+                </p>
+              </div>
+            </div>
+
+            <div className="w-full h-px bg-border" />
+
+            <div className="flex gap-5">
+              <div className="mt-1 shrink-0">
+                <div className="w-10 h-10 rounded-lg border border-primary bg-primary flex items-center justify-center">
+                  <Unlock size={18} className="text-white" />
+                </div>
+              </div>
+              <div>
+                <h3 className="text-[16px] font-semibold text-primary mb-1.5">Open Environment</h3>
+                <p className="text-[15px] text-secondary leading-relaxed">
+                  Every point has a traceable origin. Every formula is visible. Every rule is editable. Full transparency by default.
+                </p>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+    </div>
+  </section>
 );
 
-// --- Dashboard Component ---
+// ─── Three Pillars ──────────────────────────────────────────────
+const ThreePillars = () => {
+  const pillars = [
+    {
+      tag: 'WHY',
+      title: 'Every point has a reason',
+      desc: 'Users see exactly why they earned each point. No mystery, no guesswork — just clear, traceable logic.',
+      preview: (
+        <div className="mt-6 p-4 rounded-lg bg-surface border border-border-light font-mono text-[12px]">
+          <div className="text-secondary mb-1">// point breakdown</div>
+          <div className="flex justify-between"><span className="text-secondary">action:</span><span className="text-primary font-medium">daily_login</span></div>
+          <div className="flex justify-between"><span className="text-secondary">base:</span><span className="text-primary font-medium">+10</span></div>
+          <div className="flex justify-between"><span className="text-secondary">streak_bonus:</span><span className="text-primary font-medium">+5</span></div>
+          <div className="flex justify-between mt-2 pt-2 border-t border-border-light font-semibold"><span className="text-primary">total:</span><span className="text-primary">+15</span></div>
+        </div>
+      ),
+      icon: <Eye size={20} />
+    },
+    {
+      tag: 'HOW',
+      title: 'Scoring is always visible',
+      desc: 'The formula behind every reward is transparent and auditable. Real-time visibility into calculations.',
+      preview: (
+        <div className="mt-6 p-4 rounded-lg bg-surface border border-border-light font-mono text-[12px]">
+          <div className="text-secondary mb-2">// scoring formula</div>
+          <div className="text-primary">
+            <span className="text-secondary">score</span> = <span className="font-medium">base</span> × <span className="font-medium">multiplier</span> + <span className="font-medium">bonus</span>
+          </div>
+          <div className="mt-2 text-secondary">
+            <div className="flex justify-between"><span>100</span><span>× 1.5</span><span>+ 20</span><span className="text-primary font-semibold">= 170</span></div>
+          </div>
+        </div>
+      ),
+      icon: <Activity size={20} />
+    },
+    {
+      tag: 'OPEN',
+      title: 'Edit rules in real time',
+      desc: 'Fork, modify, and deploy your own reward logic. Change values and see the system update instantly.',
+      preview: (
+        <div className="mt-6 p-4 rounded-lg bg-surface border border-border-light font-mono text-[12px]">
+          <div className="text-secondary mb-1">// editable config</div>
+          <div>{'{'}</div>
+          <div className="ml-3"><span className="text-secondary">"easy"</span>:&nbsp;&nbsp; <span className="text-primary font-medium">25</span>,</div>
+          <div className="ml-3"><span className="text-secondary">"medium"</span>: <span className="text-primary font-medium">50</span>,</div>
+          <div className="ml-3"><span className="text-secondary">"hard"</span>:&nbsp;&nbsp; <span className="text-primary font-medium">100</span></div>
+          <div>{'}'}</div>
+        </div>
+      ),
+      icon: <Code2 size={20} />
+    }
+  ];
+
+  return (
+    <section id="rules" className="py-28 lg:py-36 px-6 bg-surface">
+      <div className="max-w-[1200px] mx-auto">
+        <Reveal className="text-center mb-16">
+          <SectionLabel text="Core Principles" />
+          <h2 className="text-[clamp(28px,4vw,38px)] font-[800] tracking-[-0.03em] text-primary">
+            Three pillars of transparent rewards
+          </h2>
+        </Reveal>
+
+        <div className="grid md:grid-cols-3 gap-6">
+          {pillars.map((pillar, i) => (
+            <Reveal key={i} delay={i * 0.12}>
+              <motion.div
+                whileHover={{ y: -4, boxShadow: '0 12px 40px rgba(0,0,0,0.06)' }}
+                className="p-8 rounded-2xl bg-white border border-border transition-all duration-300 h-full flex flex-col"
+              >
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 rounded-lg border border-border flex items-center justify-center text-primary">
+                    {pillar.icon}
+                  </div>
+                  <span className="text-[11px] font-bold tracking-[0.15em] uppercase text-secondary">
+                    {pillar.tag}
+                  </span>
+                </div>
+                <h3 className="text-[20px] font-bold text-primary mb-3 tracking-[-0.01em]">
+                  {pillar.title}
+                </h3>
+                <p className="text-[14px] text-secondary leading-relaxed flex-grow">
+                  {pillar.desc}
+                </p>
+                {pillar.preview}
+              </motion.div>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+// ─── Live System Preview ────────────────────────────────────────
+const LivePreview = () => {
+  const [points, setPoints] = useState(1240);
+  const [activities, setActivities] = useState([
+    { action: 'Medium Task', points: '+50', time: 'Just now', formula: '50 × 1.0' },
+    { action: 'Daily Login', points: '+10', time: '2m ago', formula: '10 × 1.0' },
+    { action: 'Easy Task', points: '+25', time: '8m ago', formula: '25 × 1.0' },
+  ]);
+  const [isAnimating, setIsAnimating] = useState(false);
+
+  const handleAction = useCallback(() => {
+    if (isAnimating) return;
+    setIsAnimating(true);
+    
+    const actions = [
+      { action: 'Hard Task', points: '+100', formula: '100 × 1.0' },
+      { action: 'Easy Task', points: '+25', formula: '25 × 1.0' },
+      { action: 'Medium Task', points: '+50', formula: '50 × 1.0' },
+      { action: 'Daily Login', points: '+10', formula: '10 × 1.0' },
+    ];
+    const randomAction = actions[Math.floor(Math.random() * actions.length)];
+    const pointValue = parseInt(randomAction.points);
+    
+    setPoints(p => p + pointValue);
+    setActivities(prev => [
+      { ...randomAction, time: 'Just now' },
+      ...prev.slice(0, 4)
+    ]);
+
+    setTimeout(() => setIsAnimating(false), 600);
+  }, [isAnimating]);
+
+  return (
+    <section className="py-28 lg:py-36 px-6 bg-white">
+      <div className="max-w-[1200px] mx-auto">
+        <Reveal className="text-center mb-16">
+          <SectionLabel text="Live Preview" />
+          <h2 className="text-[clamp(28px,4vw,38px)] font-[800] tracking-[-0.03em] text-primary mb-4">
+            See the system in action
+          </h2>
+          <p className="text-[16px] text-secondary max-w-xl mx-auto">
+            Click the button to trigger an action and watch the points, activity log, and formula breakdown update in real time.
+          </p>
+        </Reveal>
+
+        <Reveal delay={0.15}>
+          <div className="grid lg:grid-cols-[1fr,2fr] gap-8 items-start">
+            {/* Action + Score */}
+            <div className="space-y-6">
+              {/* Score Card */}
+              <div className="p-8 rounded-2xl border border-border bg-white">
+                <div className="text-[11px] font-semibold tracking-[0.15em] uppercase text-secondary mb-3">
+                  Current Score
+                </div>
+                <AnimatePresence mode="popLayout">
+                  <motion.div
+                    key={points}
+                    initial={{ y: 10, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    className="text-[48px] font-[800] tracking-[-0.04em] text-primary leading-none"
+                  >
+                    {points.toLocaleString()}
+                  </motion.div>
+                </AnimatePresence>
+                <div className="text-[13px] text-secondary mt-2">points earned</div>
+              </div>
+
+              {/* Action Button */}
+              <motion.button
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={handleAction}
+                disabled={isAnimating}
+                className="w-full py-5 bg-primary text-white font-semibold rounded-xl text-[15px] transition-all duration-300 flex items-center justify-center gap-3 shadow-[0_2px_8px_rgba(0,0,0,0.08)] disabled:opacity-70"
+              >
+                <Sparkles size={18} />
+                Perform Action
+              </motion.button>
+
+              {/* Formula Breakdown */}
+              <div className="p-6 rounded-2xl border border-border bg-surface">
+                <div className="text-[11px] font-semibold tracking-[0.15em] uppercase text-secondary mb-4">
+                  Formula
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <div className="text-center">
+                    <div className="text-[11px] text-secondary mb-1 font-medium">Base</div>
+                    <div className="text-[24px] font-[700] text-primary">100</div>
+                  </div>
+                  <span className="text-secondary text-[20px] font-light">×</span>
+                  <div className="text-center">
+                    <div className="text-[11px] text-secondary mb-1 font-medium">Multiplier</div>
+                    <div className="text-[24px] font-[700] text-primary">1.5</div>
+                  </div>
+                  <span className="text-secondary text-[20px] font-light">+</span>
+                  <div className="text-center">
+                    <div className="text-[11px] text-secondary mb-1 font-medium">Bonus</div>
+                    <div className="text-[24px] font-[700] text-primary">20</div>
+                  </div>
+                  <span className="text-secondary text-[20px] font-light">=</span>
+                  <div className="text-center">
+                    <div className="text-[11px] text-secondary mb-1 font-medium">Total</div>
+                    <div className="px-4 py-2 bg-primary text-white rounded-lg text-[24px] font-[800]">170</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Activity Log */}
+            <div className="rounded-2xl border border-border overflow-hidden bg-white">
+              <div className="px-6 py-4 border-b border-border flex items-center justify-between">
+                <div>
+                  <div className="text-[15px] font-semibold text-primary">Activity Log</div>
+                  <div className="text-[12px] text-secondary mt-0.5">Real-time reward allocation</div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                  <span className="text-[11px] text-secondary font-medium">Live</span>
+                </div>
+              </div>
+
+              <div className="divide-y divide-border-light">
+                <AnimatePresence initial={false}>
+                  {activities.map((activity, i) => (
+                    <motion.div
+                      key={`${activity.action}-${activity.time}-${i}`}
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.3 }}
+                      className="px-6 py-4 flex items-center justify-between group hover:bg-surface/50 transition-colors"
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-secondary">
+                          <Hash size={14} />
+                        </div>
+                        <div>
+                          <div className="text-[14px] font-medium text-primary">{activity.action}</div>
+                          <div className="text-[12px] text-secondary">{activity.time}</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <span className="text-[12px] text-secondary font-mono">{activity.formula}</span>
+                        <span className="text-[14px] font-semibold text-primary">{activity.points}</span>
+                      </div>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+};
+
+// ─── How It Works ───────────────────────────────────────────────
+const HowItWorks = () => {
+  const steps = [
+    {
+      step: '01',
+      title: 'User performs action',
+      desc: 'A measurable event occurs — login, task completion, contribution, or any custom trigger.',
+      icon: <MousePointer2 size={20} />
+    },
+    {
+      step: '02',
+      title: 'System calculates',
+      desc: 'The engine applies your configured rules: base points, multipliers, streaks, and bonuses.',
+      icon: <Terminal size={20} />
+    },
+    {
+      step: '03',
+      title: 'Breakdown shown',
+      desc: 'A full trace of the calculation is generated — every variable, every step, fully transparent.',
+      icon: <Eye size={20} />
+    },
+    {
+      step: '04',
+      title: 'Points added',
+      desc: 'The reward is recorded with a complete audit trail. Leaderboard and stats update instantly.',
+      icon: <Sparkles size={20} />
+    }
+  ];
+
+  return (
+    <section className="py-28 lg:py-36 px-6 bg-surface">
+      <div className="max-w-[1000px] mx-auto">
+        <Reveal className="text-center mb-20">
+          <SectionLabel text="How It Works" />
+          <h2 className="text-[clamp(28px,4vw,38px)] font-[800] tracking-[-0.03em] text-primary">
+            Four steps. Complete clarity.
+          </h2>
+        </Reveal>
+
+        <div className="relative">
+          {/* Connector line */}
+          <div className="absolute left-[23px] lg:left-1/2 lg:-translate-x-px top-0 bottom-0 w-px bg-border hidden sm:block" />
+
+          <div className="space-y-12">
+            {steps.map((step, i) => (
+              <Reveal key={i} delay={i * 0.1}>
+                <div className={`flex items-start gap-8 ${i % 2 === 0 ? 'lg:flex-row' : 'lg:flex-row-reverse'}`}>
+                  <div className={`flex-1 ${i % 2 === 0 ? 'lg:text-right' : 'lg:text-left'} hidden lg:block`}>
+                    <div className="p-6 rounded-2xl bg-white border border-border inline-block max-w-sm">
+                      <div className="text-[18px] font-bold text-primary mb-2">{step.title}</div>
+                      <p className="text-[14px] text-secondary leading-relaxed">{step.desc}</p>
+                    </div>
+                  </div>
+
+                  {/* Step indicator */}
+                  <div className="relative z-10 shrink-0">
+                    <div className="w-12 h-12 rounded-full bg-white border-2 border-primary flex items-center justify-center text-primary">
+                      {step.icon}
+                    </div>
+                  </div>
+
+                  <div className="flex-1 lg:hidden">
+                    <div className="p-6 rounded-2xl bg-white border border-border">
+                      <div className="text-[18px] font-bold text-primary mb-2">{step.title}</div>
+                      <p className="text-[14px] text-secondary leading-relaxed">{step.desc}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 hidden lg:block" />
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+// ─── Configurability Section ────────────────────────────────────
+const Configurability = () => {
+  const [values, setValues] = useState({ easy: 25, medium: 50, hard: 100 });
+  const [activeField, setActiveField] = useState<string | null>(null);
+
+  const updateValue = (key: keyof typeof values, delta: number) => {
+    setValues(prev => ({
+      ...prev,
+      [key]: Math.max(0, prev[key] + delta)
+    }));
+  };
+
+  return (
+    <section className="py-28 lg:py-36 px-6 bg-white">
+      <div className="max-w-[1200px] mx-auto">
+        <div className="grid lg:grid-cols-2 gap-16 lg:gap-24 items-center">
+          <Reveal>
+            <SectionLabel text="Configurability" />
+            <h2 className="text-[clamp(28px,4vw,38px)] font-[800] tracking-[-0.03em] leading-[1.15] text-primary mb-6">
+              Change values.
+              <br />System updates instantly.
+            </h2>
+            <p className="text-[16px] text-secondary leading-relaxed mb-8 max-w-md">
+              Modify point values in real time. No redeployment, no waiting. Your reward engine adapts immediately to any configuration change.
+            </p>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2 text-[13px] text-secondary">
+                <CheckCircle2 size={16} className="text-primary" />
+                <span>Real-time updates</span>
+              </div>
+              <div className="flex items-center gap-2 text-[13px] text-secondary">
+                <CheckCircle2 size={16} className="text-primary" />
+                <span>No downtime</span>
+              </div>
+              <div className="flex items-center gap-2 text-[13px] text-secondary">
+                <CheckCircle2 size={16} className="text-primary" />
+                <span>Instant sync</span>
+              </div>
+            </div>
+          </Reveal>
+
+          <Reveal delay={0.15}>
+            <div className="rounded-2xl overflow-hidden border border-border bg-white shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
+              {/* Editor header */}
+              <div className="flex items-center px-5 py-3.5 bg-surface border-b border-border gap-2">
+                <div className="flex gap-2">
+                  <div className="w-3 h-3 rounded-full bg-[#e5e7eb]" />
+                  <div className="w-3 h-3 rounded-full bg-[#e5e7eb]" />
+                  <div className="w-3 h-3 rounded-full bg-[#e5e7eb]" />
+                </div>
+                <span className="ml-3 text-[12px] font-mono text-secondary">reward-config.json</span>
+                <div className="ml-auto flex items-center gap-1.5">
+                  <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                  <span className="text-[10px] text-secondary font-medium uppercase tracking-wider">Live</span>
+                </div>
+              </div>
+
+              {/* Interactive JSON */}
+              <div className="p-6 font-mono text-[14px]">
+                <div className="text-primary mb-1">{'{'}</div>
+                {Object.entries(values).map(([key, value]) => (
+                  <div
+                    key={key}
+                    className={`ml-4 py-2 px-3 -mx-3 rounded-lg flex items-center justify-between transition-colors duration-200 ${
+                      activeField === key ? 'bg-surface' : 'hover:bg-surface/50'
+                    }`}
+                    onMouseEnter={() => setActiveField(key)}
+                    onMouseLeave={() => setActiveField(null)}
+                  >
+                    <div>
+                      <span className="text-secondary">"{key}"</span>
+                      <span className="text-secondary">: </span>
+                      <motion.span
+                        key={value}
+                        initial={{ scale: 1.2, color: '#0a0a0a' }}
+                        animate={{ scale: 1, color: '#0a0a0a' }}
+                        className="font-semibold text-primary inline-block"
+                      >
+                        {value}
+                      </motion.span>
+                    </div>
+                    {activeField === key && (
+                      <motion.div
+                        initial={{ opacity: 0, x: 8 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        className="flex items-center gap-1"
+                      >
+                        <button
+                          onClick={() => updateValue(key as keyof typeof values, -5)}
+                          className="w-7 h-7 rounded border border-border flex items-center justify-center text-secondary hover:bg-white hover:text-primary transition-colors"
+                        >
+                          <Minus size={12} />
+                        </button>
+                        <button
+                          onClick={() => updateValue(key as keyof typeof values, 5)}
+                          className="w-7 h-7 rounded border border-border flex items-center justify-center text-secondary hover:bg-white hover:text-primary transition-colors"
+                        >
+                          <Plus size={12} />
+                        </button>
+                      </motion.div>
+                    )}
+                  </div>
+                ))}
+                <div className="text-primary">{'}'}</div>
+              </div>
+
+              {/* Status bar */}
+              <div className="px-5 py-3 bg-surface border-t border-border flex items-center justify-between">
+                <span className="text-[11px] text-secondary">
+                  Total pool: <span className="font-semibold text-primary">{values.easy + values.medium + values.hard}</span> pts
+                </span>
+                <span className="text-[11px] text-secondary flex items-center gap-1.5">
+                  <CheckCircle2 size={12} className="text-primary" />
+                  Config synced
+                </span>
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+// ─── Trust & Power Section ──────────────────────────────────────
+const TrustSection = () => (
+  <section className="py-28 lg:py-36 px-6 bg-surface">
+    <div className="max-w-[1000px] mx-auto text-center">
+      <Reveal>
+        <SectionLabel text="Trust & Power" />
+        <h2 className="text-[clamp(28px,4vw,40px)] font-[800] tracking-[-0.03em] text-primary mb-6">
+          Built for transparency.
+          <br />Designed for control.
+        </h2>
+        <p className="text-[16px] text-secondary max-w-xl mx-auto mb-16">
+          Every aspect of the reward system is auditable, configurable, and operates in real time.
+        </p>
+      </Reveal>
+
+      <div className="grid sm:grid-cols-3 gap-6">
+        {[
+          {
+            icon: <Eye size={22} />,
+            title: 'No hidden logic',
+            desc: 'Every calculation is exposed. Every rule is traceable to its source.'
+          },
+          {
+            icon: <Activity size={22} />,
+            title: 'Full visibility',
+            desc: 'Real-time dashboards show exactly what is happening and why.'
+          },
+          {
+            icon: <Zap size={22} />,
+            title: 'Real-time updates',
+            desc: 'Changes propagate instantly. No delays, no batch processing.'
+          }
+        ].map((item, i) => (
+          <Reveal key={i} delay={i * 0.1}>
+            <motion.div
+              whileHover={{ y: -4 }}
+              className="p-8 rounded-2xl bg-white border border-border transition-all duration-300"
+            >
+              <div className="w-12 h-12 rounded-xl border border-border flex items-center justify-center text-primary mx-auto mb-5">
+                {item.icon}
+              </div>
+              <h3 className="text-[16px] font-semibold text-primary mb-2">{item.title}</h3>
+              <p className="text-[14px] text-secondary leading-relaxed">{item.desc}</p>
+            </motion.div>
+          </Reveal>
+        ))}
+      </div>
+    </div>
+  </section>
+);
+
+// ─── Final CTA ──────────────────────────────────────────────────
+const FinalCTA = ({ onEnterDashboard }: { onEnterDashboard: () => void }) => (
+  <section className="py-28 lg:py-36 px-6 bg-white">
+    <div className="max-w-[700px] mx-auto text-center">
+      <Reveal>
+        <h2 className="text-[clamp(28px,5vw,44px)] font-[800] tracking-[-0.03em] leading-[1.15] text-primary mb-6">
+          Stop guessing.
+          <br />
+          Start understanding your
+          <br />
+          reward system.
+        </h2>
+        <p className="text-[16px] text-secondary mb-12 max-w-md mx-auto">
+          Join the next generation of transparent, configurable reward infrastructure.
+        </p>
+        <motion.button
+          whileHover={{ y: -2, boxShadow: '0 12px 40px rgba(0,0,0,0.12)' }}
+          whileTap={{ scale: 0.98 }}
+          onClick={onEnterDashboard}
+          className="px-10 py-5 bg-primary text-white font-semibold rounded-xl text-[16px] transition-all duration-300 inline-flex items-center gap-3 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+        >
+          Get Started
+          <ArrowRight size={20} />
+        </motion.button>
+      </Reveal>
+    </div>
+  </section>
+);
+
+// ─── Footer ─────────────────────────────────────────────────────
+const Footer = () => (
+  <footer className="w-full py-12 bg-surface border-t border-border">
+    <div className="max-w-[1200px] mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-8">
+      <div className="flex flex-col items-center md:items-start gap-2">
+        <span className="text-[15px] font-[700] text-primary tracking-[-0.01em]">OERS</span>
+        <p className="text-[12px] text-secondary">
+          © 2025 Open Environment Reward System
+        </p>
+      </div>
+      <div className="flex items-center gap-8">
+        <a href="#" className="text-[12px] text-secondary hover:text-primary transition-colors font-medium">Privacy</a>
+        <a href="#" className="text-[12px] text-secondary hover:text-primary transition-colors font-medium">Terms</a>
+        <a href="#" className="text-[12px] text-secondary hover:text-primary transition-colors font-medium">Documentation</a>
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border text-secondary">
+          <CheckCircle2 size={12} />
+          <span className="text-[11px] font-semibold tracking-[0.05em] uppercase">Hackathon 2025</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+);
+
+
+// ─── Landing Page Composition ───────────────────────────────────
+const LandingPage = ({ onEnterDashboard }: { onEnterDashboard: () => void }) => (
+  <div className="min-h-screen flex flex-col bg-white">
+    <Navbar onEnterDashboard={onEnterDashboard} />
+    <main className="flex-grow">
+      <HeroSection onEnterDashboard={onEnterDashboard} />
+      <ClaritySection />
+      <ThreePillars />
+      <LivePreview />
+      <HowItWorks />
+      <Configurability />
+      <TrustSection />
+      <FinalCTA onEnterDashboard={onEnterDashboard} />
+    </main>
+    <Footer />
+  </div>
+);
+
+
+// ─── Count-Up Hook ──────────────────────────────────────────────
+const useCountUp = (end: number, duration: number = 1200) => {
+  const [count, setCount] = useState(0);
+  const prevEnd = useRef(end);
+
+  useEffect(() => {
+    const start = prevEnd.current !== end ? prevEnd.current : 0;
+    prevEnd.current = end;
+    const startTime = performance.now();
+    const animate = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setCount(Math.round(start + (end - start) * eased));
+      if (progress < 1) requestAnimationFrame(animate);
+    };
+    requestAnimationFrame(animate);
+  }, [end, duration]);
+
+  return count;
+};
+
+// ─── Toast Notification ─────────────────────────────────────────
+interface ToastData {
+  id: number;
+  message: string;
+  points: string;
+}
+
+const ToastContainer = ({ toasts }: { toasts: ToastData[] }) => (
+  <div className="fixed bottom-6 right-6 z-[100] flex flex-col gap-3 pointer-events-none">
+    <AnimatePresence>
+      {toasts.map((toast) => (
+        <motion.div
+          key={toast.id}
+          initial={{ opacity: 0, y: 20, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -10, scale: 0.95 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="bg-primary text-white px-5 py-3.5 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.15)] flex items-center gap-3 pointer-events-auto min-w-[280px]"
+        >
+          <div className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+            <CheckCircle2 size={14} />
+          </div>
+          <div className="flex-1">
+            <div className="text-[13px] font-semibold">{toast.message}</div>
+          </div>
+          <span className="text-[14px] font-bold ml-2">{toast.points}</span>
+        </motion.div>
+      ))}
+    </AnimatePresence>
+  </div>
+);
+
+// ─── Floating Points Animation ──────────────────────────────────
+interface FloatingPoint {
+  id: number;
+  value: string;
+  x: number;
+  y: number;
+}
+
+const FloatingPoints = ({ floats }: { floats: FloatingPoint[] }) => (
+  <AnimatePresence>
+    {floats.map((f) => (
+      <motion.div
+        key={f.id}
+        initial={{ opacity: 1, y: 0, x: f.x }}
+        animate={{ opacity: 0, y: -60 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.9, ease: 'easeOut' }}
+        className="fixed z-[200] text-[20px] font-[800] text-primary pointer-events-none select-none"
+        style={{ left: f.x, top: f.y }}
+      >
+        {f.value}
+      </motion.div>
+    ))}
+  </AnimatePresence>
+);
+
+// ─── Dashboard Component (Premium Rebuild) ──────────────────────
 
 const Dashboard = () => {
   const [activeTab, setActiveTab] = useState("Dashboard");
-  const [isLogModalOpen, setIsLogModalOpen] = useState(false);
-  const [timeFilter, setTimeFilter] = useState("This Week");
-  const [categoryFilter, setCategoryFilter] = useState("All Categories");
 
+  // ── Core state ──
+  const [totalPoints, setTotalPoints] = useState(12482);
+  const [todayPoints, setTodayPoints] = useState(120);
+  const [streakDays, setStreakDays] = useState(7);
+  const [streakMultiplier] = useState(1.5);
+
+  // ── Reward rules (editable) ──
+  const [rewardRules, setRewardRules] = useState({
+    daily_login: 10,
+    easy_task: 25,
+    medium_task: 50,
+    hard_task: 100
+  });
+
+  // ── Last formula state ──
+  const [lastFormula, setLastFormula] = useState({
+    action: 'Medium Task',
+    base: 50,
+    multiplier: 1.5,
+    bonus: 20,
+    total: 95,
+    visible: true
+  });
+
+  // ── Activity log ──
+  interface ActivityEntry {
+    id: number;
+    action: string;
+    points: number;
+    time: string;
+    reason: string;
+    base: number;
+    multiplier: number;
+    bonus: number;
+    total: number;
+  }
+
+  const [activities, setActivities] = useState<ActivityEntry[]>([
+    { id: 1, action: 'Medium Task', points: 50, time: 'Today, 14:22', reason: 'Difficulty Multiplier', base: 50, multiplier: 1.5, bonus: 20, total: 95 },
+    { id: 2, action: 'Daily Login', points: 10, time: 'Today, 09:05', reason: 'First Action Today', base: 10, multiplier: 1.5, bonus: 5, total: 20 },
+    { id: 3, action: 'Hard Task', points: 100, time: 'Yesterday, 18:40', reason: 'Streak Bonus', base: 100, multiplier: 1.5, bonus: 30, total: 180 },
+    { id: 4, action: 'Easy Task', points: 25, time: 'Yesterday, 12:10', reason: 'Difficulty Multiplier', base: 25, multiplier: 1.0, bonus: 0, total: 25 },
+  ]);
+
+  const [expandedRow, setExpandedRow] = useState<number | null>(null);
+
+  // ── Toasts ──
+  const [toasts, setToasts] = useState<ToastData[]>([]);
+  const toastIdRef = useRef(0);
+
+  // ── Floating +points ──
+  const [floats, setFloats] = useState<FloatingPoint[]>([]);
+  const floatIdRef = useRef(0);
+
+  // ── Rules editor modal ──
+  const [isRulesModalOpen, setIsRulesModalOpen] = useState(false);
+  const [editRules, setEditRules] = useState({ ...rewardRules });
+
+  // ── Count-up values ──
+  const displayTotal = useCountUp(totalPoints);
+  const displayToday = useCountUp(todayPoints, 800);
+
+  // ── Helpers ──
+  const addToast = useCallback((message: string, points: string) => {
+    const id = ++toastIdRef.current;
+    setToasts(prev => [...prev, { id, message, points }]);
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3000);
+  }, []);
+
+  const addFloat = useCallback((value: string, event: React.MouseEvent) => {
+    const id = ++floatIdRef.current;
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    setFloats(prev => [...prev, { id, value, x: rect.left + rect.width / 2 - 20, y: rect.top - 10 }]);
+    setTimeout(() => setFloats(prev => prev.filter(f => f.id !== id)), 1000);
+  }, []);
+
+  const getTimeNow = () => {
+    const now = new Date();
+    const h = now.getHours();
+    const m = now.getMinutes().toString().padStart(2, '0');
+    return `Today, ${h}:${m}`;
+  };
+
+  // ── Action handler ──
+  const handleAction = useCallback((
+    actionName: string,
+    baseKey: keyof typeof rewardRules,
+    reason: string,
+    event: React.MouseEvent
+  ) => {
+    const base = rewardRules[baseKey];
+    const bonus = Math.random() > 0.5 ? Math.round(base * 0.2) : 0;
+    const total = Math.round(base * streakMultiplier + bonus);
+
+    // Update formula
+    setLastFormula({
+      action: actionName,
+      base,
+      multiplier: streakMultiplier,
+      bonus,
+      total,
+      visible: true
+    });
+
+    // Update points
+    setTotalPoints(p => p + total);
+    setTodayPoints(p => p + total);
+
+    // Add activity entry
+    const newEntry: ActivityEntry = {
+      id: Date.now(),
+      action: actionName,
+      points: total,
+      time: getTimeNow(),
+      reason,
+      base,
+      multiplier: streakMultiplier,
+      bonus,
+      total
+    };
+    setActivities(prev => [newEntry, ...prev.slice(0, 9)]);
+
+    // Floating +points
+    addFloat(`+${total}`, event);
+
+    // Toast
+    addToast(`${actionName} Completed`, `+${total} pts`);
+  }, [rewardRules, streakMultiplier, addFloat, addToast]);
+
+  // ── Save rules ──
+  const saveRules = () => {
+    setRewardRules({ ...editRules });
+    setIsRulesModalOpen(false);
+    addToast('Reward rules updated', '✓ Synced');
+  };
+
+  // ── Render dashboard content ──
   const renderContent = () => {
     switch (activeTab) {
       case "Dashboard":
         return (
           <div className="space-y-8">
-            {/* Stats Grid */}
-            <section className="grid grid-cols-1 md:grid-cols-4 gap-6">
-              {/* Balance Card */}
-              <div className="glass-panel col-span-1 md:col-span-2 p-8 rounded-[2.5rem] relative overflow-hidden flex flex-col justify-between border border-white shadow-sm">
-                <div className="relative z-10">
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-blue-600 font-black">Current Kinetic Balance</span>
-                  <div className="flex items-baseline gap-3 mt-2">
-                    <h2 className="text-6xl font-black tracking-tighter text-slate-900">12,482</h2>
-                    <span className="text-blue-600 font-bold text-sm">+120 today</span>
-                  </div>
-                </div>
-                <div className="mt-6 flex gap-3">
-                  <div className="px-4 py-2 bg-blue-50 rounded-full flex items-center gap-2 border border-blue-100">
-                    <TrendingUp size={14} className="text-blue-600" />
-                    <span className="text-xs font-bold text-blue-600">Top 2%</span>
-                  </div>
-                  <div className="px-4 py-2 bg-purple-50 rounded-full flex items-center gap-2 border border-purple-100">
-                    <Award size={14} className="text-purple-600" />
-                    <span className="text-xs font-bold text-purple-600">Elite Rank</span>
-                  </div>
-                </div>
-                {/* Decorative Orbs */}
-                <div className="absolute -right-16 -bottom-16 w-64 h-64 bg-blue-500/5 rounded-full blur-3xl" />
-                <div className="absolute -right-4 -bottom-4 w-32 h-32 bg-purple-500/5 rounded-full blur-2xl" />
-              </div>
 
-              {/* Streak Card */}
-              <div className="glass-panel p-8 rounded-[2.5rem] border border-white shadow-sm flex flex-col justify-between">
-                <div>
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-slate-400 font-black">Daily Streak</span>
-                  <h3 className="text-3xl font-black mt-1 text-slate-900">7 Days</h3>
+            {/* ═══ STATS CARDS ═══ */}
+            <section className="grid grid-cols-1 md:grid-cols-4 gap-5">
+              {/* Total Points */}
+              <motion.div
+                whileHover={{ y: -3, boxShadow: '0 8px 24px rgba(0,0,0,0.06)' }}
+                className="col-span-1 md:col-span-2 p-7 rounded-2xl border border-border bg-white transition-all duration-300"
+              >
+                <span className="text-[11px] uppercase tracking-[0.15em] text-secondary font-semibold">
+                  Total Points Earned
+                </span>
+                <div className="flex items-baseline gap-3 mt-2">
+                  <h2 className="text-[48px] font-[800] tracking-[-0.04em] text-primary leading-none">
+                    {displayTotal.toLocaleString()}
+                  </h2>
+                  <motion.span
+                    key={todayPoints}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="text-[13px] font-semibold text-primary/70"
+                  >
+                    +{displayToday} today
+                  </motion.span>
                 </div>
-                <div className="flex justify-between items-end gap-1.5 h-16 mt-4">
+                <p className="text-[12px] text-secondary mt-2">Includes bonuses and streak multipliers</p>
+                <div className="mt-5 flex gap-2.5">
+                  <div className="px-3 py-1.5 bg-surface rounded-lg flex items-center gap-1.5 border border-border-light">
+                    <TrendingUp size={12} className="text-primary" />
+                    <span className="text-[11px] font-semibold text-primary">Top 2%</span>
+                  </div>
+                  <div className="px-3 py-1.5 bg-surface rounded-lg flex items-center gap-1.5 border border-border-light">
+                    <Award size={12} className="text-primary" />
+                    <span className="text-[11px] font-semibold text-primary">Elite Rank</span>
+                  </div>
+                </div>
+              </motion.div>
+
+              {/* Streak */}
+              <motion.div
+                whileHover={{ y: -3, boxShadow: '0 8px 24px rgba(0,0,0,0.06)' }}
+                className="p-7 rounded-2xl border border-border bg-white flex flex-col justify-between transition-all duration-300"
+              >
+                <div>
+                  <span className="text-[11px] uppercase tracking-[0.15em] text-secondary font-semibold">
+                    Current Streak
+                  </span>
+                  <h3 className="text-[32px] font-[800] mt-1 text-primary leading-none">{streakDays} Days</h3>
+                  <p className="text-[12px] text-secondary mt-1.5">Multiplier Active: {streakMultiplier}×</p>
+                </div>
+                <div className="flex justify-between items-end gap-1.5 h-14 mt-3">
                   {[30, 45, 25, 60, 40, 55].map((h, i) => (
-                    <div key={i} className="w-full bg-blue-600 rounded-t-lg" style={{ height: `${h}%` }} />
+                    <div key={i} className="w-full bg-primary/10 rounded-t" style={{ height: `${h}%` }} />
                   ))}
-                  <div className="w-full bg-purple-600 h-[75%] rounded-t-lg relative">
-                    <div className="absolute -top-7 left-1/2 -translate-x-1/2">
-                      <Flame size={18} className="text-purple-600 fill-purple-600" />
+                  <div className="w-full bg-primary h-[75%] rounded-t relative">
+                    <div className="absolute -top-6 left-1/2 -translate-x-1/2">
+                      <Flame size={16} className="text-primary fill-primary" />
                     </div>
                   </div>
                 </div>
-              </div>
+              </motion.div>
 
-              {/* Badges Card */}
-              <div className="glass-panel p-8 rounded-[2.5rem] border border-white shadow-sm flex flex-col justify-between">
+              {/* Badges */}
+              <motion.div
+                whileHover={{ y: -3, boxShadow: '0 8px 24px rgba(0,0,0,0.06)' }}
+                className="p-7 rounded-2xl border border-border bg-white flex flex-col justify-between transition-all duration-300"
+              >
                 <div>
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-slate-400 font-black">Badges Earned</span>
-                  <h3 className="text-3xl font-black mt-1 text-slate-900">24</h3>
+                  <span className="text-[11px] uppercase tracking-[0.15em] text-secondary font-semibold">Badges Earned</span>
+                  <h3 className="text-[32px] font-[800] mt-1 text-primary leading-none">24</h3>
+                  <p className="text-[12px] text-secondary mt-1.5">3 new this week</p>
                 </div>
-                <div className="flex -space-x-3 mt-6">
-                  <div className="w-11 h-11 rounded-full bg-indigo-50 border-2 border-white flex items-center justify-center shadow-sm">
-                    <Star size={18} className="text-indigo-600" />
-                  </div>
-                  <div className="w-11 h-11 rounded-full bg-purple-50 border-2 border-white flex items-center justify-center shadow-sm">
-                    <Zap size={18} className="text-purple-600" />
-                  </div>
-                  <div className="w-11 h-11 rounded-full bg-blue-50 border-2 border-white flex items-center justify-center shadow-sm">
-                    <Shield size={18} className="text-blue-600" />
-                  </div>
-                  <div className="w-11 h-11 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-[11px] font-black text-slate-500 shadow-sm">
+                <div className="flex -space-x-2.5 mt-4">
+                  {[Star, Zap, Shield].map((Icon, i) => (
+                    <div key={i} className="w-10 h-10 rounded-full bg-surface border-2 border-white flex items-center justify-center">
+                      <Icon size={16} className="text-primary" />
+                    </div>
+                  ))}
+                  <div className="w-10 h-10 rounded-full bg-surface border-2 border-white flex items-center justify-center text-[10px] font-bold text-secondary">
                     +21
                   </div>
                 </div>
-              </div>
+              </motion.div>
             </section>
 
-            {/* Interaction & Formula Grid */}
-            <section className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* ═══ OPEN SYSTEM INDICATOR + ACTION PANEL ═══ */}
+            <section className="grid grid-cols-1 lg:grid-cols-[1fr,2fr] gap-5">
+
+              {/* Reward Rules (Live) */}
+              <div className="rounded-2xl border border-border bg-white overflow-hidden">
+                <div className="px-6 py-4 border-b border-border-light flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                    <span className="text-[13px] font-semibold text-primary">Reward Rules (Live)</span>
+                  </div>
+                  <button
+                    onClick={() => { setEditRules({ ...rewardRules }); setIsRulesModalOpen(true); }}
+                    className="text-[12px] font-semibold text-secondary hover:text-primary transition-colors flex items-center gap-1"
+                  >
+                    <Sliders size={12} />
+                    Edit Rules
+                  </button>
+                </div>
+                <div className="p-5 font-mono text-[13px] space-y-1">
+                  <div className="text-secondary">{'{'}</div>
+                  {Object.entries(rewardRules).map(([key, value]) => (
+                    <div key={key} className="ml-3 flex items-center justify-between">
+                      <span>
+                        <span className="text-secondary">"{key.replace('_', ' ')}"</span>
+                        <span className="text-secondary">: </span>
+                        <span className="text-primary font-semibold">{value}</span>
+                      </span>
+                    </div>
+                  ))}
+                  <div className="text-secondary">{'}'}</div>
+                </div>
+                <div className="px-5 py-3 bg-surface border-t border-border-light">
+                  <span className="text-[11px] text-secondary flex items-center gap-1.5">
+                    <CheckCircle2 size={11} className="text-primary" />
+                    Config synced • Editable
+                  </span>
+                </div>
+              </div>
+
               {/* Action Panel */}
-              <div className="lg:col-span-1 space-y-4">
-                <h4 className="text-lg font-bold px-2 text-slate-900">Engage Kinetic</h4>
-                <div className="grid grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-border bg-white p-6">
+                <div className="mb-5">
+                  <h4 className="text-[15px] font-semibold text-primary">Perform Actions</h4>
+                  <p className="text-[12px] text-secondary mt-0.5">Click to earn points — see the formula update in real time</p>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   {[
-                    { icon: <LogIn size={24} />, label: "Daily Login", points: "+10", color: "text-blue-600", bg: "bg-blue-50" },
-                    { icon: <Leaf size={24} />, label: "Easy Task", points: "+25", color: "text-emerald-600", bg: "bg-emerald-50" },
-                    { icon: <Dumbbell size={24} />, label: "Medium Task", points: "+50", color: "text-orange-600", bg: "bg-orange-50" },
-                    { icon: <Gem size={24} />, label: "Hard Task", points: "+100", color: "text-purple-600", bg: "bg-purple-50" },
-                  ].map((action, i) => (
-                    <button 
-                      key={i}
-                      className="bg-white p-6 rounded-[2rem] shadow-sm border border-slate-100 flex flex-col items-center justify-center gap-3 transition-all hover:-translate-y-1 hover:shadow-md active:scale-95 group"
+                    { label: 'Daily Login', key: 'daily_login' as const, icon: <LogIn size={20} />, reason: 'First Action Today' },
+                    { label: 'Easy Task', key: 'easy_task' as const, icon: <Leaf size={20} />, reason: 'Difficulty Multiplier' },
+                    { label: 'Medium Task', key: 'medium_task' as const, icon: <Dumbbell size={20} />, reason: 'Difficulty Multiplier' },
+                    { label: 'Hard Task', key: 'hard_task' as const, icon: <Gem size={20} />, reason: 'Streak Bonus' },
+                  ].map((action) => (
+                    <motion.button
+                      key={action.key}
+                      whileHover={{ y: -2, boxShadow: '0 6px 20px rgba(0,0,0,0.06)' }}
+                      whileTap={{ scale: 0.96 }}
+                      onClick={(e) => handleAction(action.label, action.key, action.reason, e)}
+                      className="relative flex flex-col items-center gap-3 p-5 rounded-xl border border-border bg-white hover:border-primary/20 transition-all duration-200 group"
                     >
-                      <div className={`w-14 h-14 rounded-2xl ${action.bg} flex items-center justify-center ${action.color} group-hover:bg-current group-hover:text-white transition-colors`}>
+                      <div className="w-11 h-11 rounded-xl bg-surface border border-border-light flex items-center justify-center text-secondary group-hover:bg-primary group-hover:text-white group-hover:border-primary transition-all duration-200">
                         {action.icon}
                       </div>
                       <div className="text-center">
-                        <p className="text-xs font-bold text-slate-900">{action.label}</p>
-                        <p className={`${action.color} font-black text-sm mt-0.5`}>{action.points}</p>
+                        <div className="text-[12px] font-semibold text-primary">{action.label}</div>
+                        <div className="text-[13px] font-[700] text-primary/60 mt-0.5">
+                          +{rewardRules[action.key]}
+                        </div>
                       </div>
-                    </button>
+                    </motion.button>
                   ))}
-                </div>
-              </div>
-
-              {/* Formula Visualizer */}
-              <div className="lg:col-span-2 glass-panel p-10 rounded-[2.5rem] border border-white shadow-sm overflow-hidden relative">
-                <div className="flex justify-between items-start mb-12">
-                  <div>
-                    <h4 className="text-2xl font-black text-slate-900">Formula Visualizer</h4>
-                    <p className="text-sm text-slate-500 font-medium mt-1">The logic behind your kinetics</p>
-                  </div>
-                  <div className="w-14 h-14 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 shadow-sm">
-                    <FunctionsIcon />
-                  </div>
-                </div>
-
-                <div className="flex flex-col md:flex-row items-center justify-between gap-6 md:gap-4 relative py-10">
-                  {/* Connector Line */}
-                  <div className="absolute top-1/2 left-0 w-full h-[2px] bg-gradient-to-r from-blue-500/5 via-blue-500/20 to-blue-500/5 -translate-y-1/2 hidden md:block" />
-                  
-                  {/* Base */}
-                  <div className="relative z-10 bg-white p-6 rounded-3xl border border-blue-100 shadow-sm text-center w-full md:w-36 group">
-                    <p className="text-[10px] uppercase font-black text-slate-400 mb-2">Base</p>
-                    <p className="text-3xl font-black text-slate-900">100</p>
-                    <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[10px] py-2 px-3 rounded-xl whitespace-nowrap z-20 font-bold">
-                      Defined by task difficulty
-                    </div>
-                  </div>
-
-                  <div className="text-slate-300 font-black text-2xl z-10 bg-white/50 px-2">×</div>
-
-                  {/* Multiplier */}
-                  <div className="relative z-10 bg-white p-6 rounded-3xl border border-purple-100 shadow-sm text-center w-full md:w-36 group">
-                    <p className="text-[10px] uppercase font-black text-slate-400 mb-2">Multiplier</p>
-                    <p className="text-3xl font-black text-purple-600">x1.5</p>
-                    <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[10px] py-2 px-3 rounded-xl whitespace-nowrap z-20 font-bold">
-                      7-Day Streak Bonus
-                    </div>
-                  </div>
-
-                  <div className="text-slate-300 font-black text-2xl z-10 bg-white/50 px-2">+</div>
-
-                  {/* Bonus */}
-                  <div className="relative z-10 bg-white p-6 rounded-3xl border border-indigo-100 shadow-sm text-center w-full md:w-36 group">
-                    <p className="text-[10px] uppercase font-black text-slate-400 mb-2">Bonus</p>
-                    <p className="text-3xl font-black text-indigo-600">+20</p>
-                    <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[10px] py-2 px-3 rounded-xl whitespace-nowrap z-20 font-bold">
-                      MVP Level Perk
-                    </div>
-                  </div>
-
-                  <div className="md:px-6 py-3 bg-blue-600 text-white rounded-2xl font-black text-2xl z-10 flex items-center gap-3 shadow-lg shadow-blue-500/20">
-                    <span>=</span>
-                    <span>170</span>
-                  </div>
                 </div>
               </div>
             </section>
 
-            {/* Activity Log */}
-            <section className="space-y-6">
-              <div className="flex justify-between items-end px-2">
+            {/* ═══ FORMULA VISUALIZER ═══ */}
+            <section className="rounded-2xl border border-border bg-white p-7">
+              <div className="flex items-center justify-between mb-6">
                 <div>
-                  <h4 className="text-2xl font-black text-slate-900">Activity Log</h4>
-                  <p className="text-sm text-slate-500 font-medium mt-1">Real-time reward allocation</p>
+                  <h4 className="text-[15px] font-semibold text-primary">How your points were calculated</h4>
+                  <p className="text-[12px] text-secondary mt-0.5">
+                    Last action: <span className="font-medium text-primary">{lastFormula.action}</span>
+                  </p>
                 </div>
-                <button className="text-sm font-bold text-blue-600 hover:underline" onClick={() => setActiveTab("Activity")}>View All</button>
+                <div className="px-3 py-1.5 rounded-lg bg-surface border border-border-light text-[11px] font-semibold text-secondary">
+                  Live Formula
+                </div>
               </div>
-              
-              <div className="glass-panel rounded-[2.5rem] border border-white shadow-sm overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead className="bg-slate-100/50">
-                      <tr>
-                        <th className="px-8 py-5 text-[10px] uppercase tracking-widest font-black text-slate-400">Timestamp</th>
-                        <th className="px-8 py-5 text-[10px] uppercase tracking-widest font-black text-slate-400">Action</th>
-                        <th className="px-8 py-5 text-[10px] uppercase tracking-widest font-black text-slate-400 text-right">Points</th>
-                        <th className="px-8 py-5 text-[10px] uppercase tracking-widest font-black text-slate-400 text-center">Logic</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {[
-                        { time: "Today, 14:22", action: "Sustainable Commute", points: "+85", icon: <Leaf size={16} />, color: "text-emerald-600", bg: "bg-emerald-50" },
-                        { time: "Today, 09:05", action: "Morning Core Check-in", points: "+10", icon: <LogIn size={16} />, color: "text-blue-600", bg: "bg-blue-50" },
-                        { time: "Yesterday, 18:40", action: "Major Infrastructure Audit", points: "+210", icon: <Gem size={16} />, color: "text-purple-600", bg: "bg-purple-50" },
-                      ].map((row, i) => (
-                        <tr key={i} className="hover:bg-white/50 transition-colors group">
-                          <td className="px-8 py-6 text-sm text-slate-500 font-medium">{row.time}</td>
-                          <td className="px-8 py-6">
-                            <div className="flex items-center gap-4">
-                              <div className={`w-10 h-10 rounded-xl ${row.bg} flex items-center justify-center ${row.color} shadow-sm`}>
-                                {row.icon}
-                              </div>
-                              <span className="text-sm font-bold text-slate-900">{row.action}</span>
+
+              <div className="flex flex-wrap items-center justify-center gap-4 md:gap-6 py-6">
+                {/* Base */}
+                <motion.div
+                  key={`base-${lastFormula.base}`}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0, duration: 0.35 }}
+                  className="group relative text-center"
+                >
+                  <div className="px-6 py-5 rounded-xl border border-border bg-surface min-w-[100px]">
+                    <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold mb-1.5">Base</div>
+                    <div className="text-[28px] font-[800] text-primary leading-none">{lastFormula.base}</div>
+                  </div>
+                  <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-primary text-white text-[10px] py-1.5 px-3 rounded-lg whitespace-nowrap font-medium pointer-events-none">
+                    Task difficulty value
+                  </div>
+                </motion.div>
+
+                <motion.span
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.1 }}
+                  className="text-[22px] text-secondary/40 font-light"
+                >×</motion.span>
+
+                {/* Multiplier */}
+                <motion.div
+                  key={`mult-${lastFormula.multiplier}`}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.15, duration: 0.35 }}
+                  className="group relative text-center"
+                >
+                  <div className="px-6 py-5 rounded-xl border border-border bg-surface min-w-[100px]">
+                    <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold mb-1.5">Streak</div>
+                    <div className="text-[28px] font-[800] text-primary leading-none">{lastFormula.multiplier}×</div>
+                  </div>
+                  <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-primary text-white text-[10px] py-1.5 px-3 rounded-lg whitespace-nowrap font-medium pointer-events-none">
+                    Consecutive activity bonus
+                  </div>
+                </motion.div>
+
+                <motion.span
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.25 }}
+                  className="text-[22px] text-secondary/40 font-light"
+                >+</motion.span>
+
+                {/* Bonus */}
+                <motion.div
+                  key={`bonus-${lastFormula.bonus}-${lastFormula.total}`}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.3, duration: 0.35 }}
+                  className="group relative text-center"
+                >
+                  <div className="px-6 py-5 rounded-xl border border-border bg-surface min-w-[100px]">
+                    <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold mb-1.5">Bonus</div>
+                    <div className="text-[28px] font-[800] text-primary leading-none">+{lastFormula.bonus}</div>
+                  </div>
+                  <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-primary text-white text-[10px] py-1.5 px-3 rounded-lg whitespace-nowrap font-medium pointer-events-none">
+                    Extra rewards applied
+                  </div>
+                </motion.div>
+
+                <motion.span
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.4 }}
+                  className="text-[22px] text-secondary/40 font-light"
+                >=</motion.span>
+
+                {/* Total */}
+                <motion.div
+                  key={`total-${lastFormula.total}`}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.45, duration: 0.35 }}
+                  className="text-center"
+                >
+                  <div className="px-6 py-5 rounded-xl bg-primary text-white min-w-[110px] shadow-[0_4px_16px_rgba(0,0,0,0.1)]">
+                    <div className="text-[10px] uppercase tracking-wider text-white/60 font-semibold mb-1.5">Total</div>
+                    <div className="text-[28px] font-[800] leading-none">{lastFormula.total}</div>
+                  </div>
+                </motion.div>
+              </div>
+
+              <div className="mt-4 text-center">
+                <span className="text-[12px] text-secondary font-mono">
+                  {lastFormula.base} × {lastFormula.multiplier} + {lastFormula.bonus} = {lastFormula.total}
+                </span>
+              </div>
+            </section>
+
+            {/* ═══ ACTIVITY LOG (Enhanced) ═══ */}
+            <section className="space-y-4">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h4 className="text-[15px] font-semibold text-primary">Activity Log</h4>
+                  <p className="text-[12px] text-secondary mt-0.5">Why you received each reward</p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                  <span className="text-[11px] text-secondary font-medium">Live</span>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-white overflow-hidden">
+                {/* Header */}
+                <div className="grid grid-cols-[1fr,1fr,auto,auto] gap-4 px-6 py-3.5 bg-surface border-b border-border-light text-[11px] uppercase tracking-wider font-semibold text-secondary">
+                  <span>Action</span>
+                  <span>Reason</span>
+                  <span className="text-right w-20">Points</span>
+                  <span className="text-center w-10">Info</span>
+                </div>
+
+                {/* Rows */}
+                <div className="divide-y divide-border-light">
+                  <AnimatePresence initial={false}>
+                    {activities.map((entry) => (
+                      <motion.div
+                        key={entry.id}
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        transition={{ duration: 0.3 }}
+                      >
+                        {/* Row */}
+                        <div
+                          onClick={() => setExpandedRow(expandedRow === entry.id ? null : entry.id)}
+                          className="grid grid-cols-[1fr,1fr,auto,auto] gap-4 px-6 py-4 items-center cursor-pointer hover:bg-surface/50 transition-colors group"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-lg border border-border-light flex items-center justify-center text-secondary">
+                              <Hash size={13} />
                             </div>
-                          </td>
-                          <td className="px-8 py-6 text-right font-black text-blue-600">{row.points}</td>
-                          <td className="px-8 py-6 text-center">
-                            <div className="group/help relative inline-block">
-                              <HelpCircle className="text-slate-300 cursor-help hover:text-blue-600 transition-colors" size={20} />
-                              <div className="invisible group-hover/help:visible absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-56 p-4 bg-slate-900 text-white text-[11px] rounded-2xl shadow-2xl z-30 leading-relaxed text-left border border-white/10">
-                                <p className="font-black mb-2 text-blue-400 uppercase tracking-wider">Point Breakdown</p>
-                                <div className="space-y-1 font-medium">
-                                  <div className="flex justify-between"><span>Base:</span> <span>50</span></div>
-                                  <div className="flex justify-between"><span>Streak (1.5x):</span> <span>+25</span></div>
-                                  <div className="flex justify-between"><span>Eco-Bonus:</span> <span>+10</span></div>
+                            <div>
+                              <div className="text-[13px] font-medium text-primary">{entry.action}</div>
+                              <div className="text-[11px] text-secondary">{entry.time}</div>
+                            </div>
+                          </div>
+                          <div>
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-surface border border-border-light text-[11px] font-medium text-secondary">
+                              {entry.reason}
+                            </span>
+                          </div>
+                          <div className="text-right w-20">
+                            <span className="text-[14px] font-[700] text-primary">+{entry.total}</span>
+                          </div>
+                          <div className="text-center w-10">
+                            <motion.div
+                              animate={{ rotate: expandedRow === entry.id ? 90 : 0 }}
+                              transition={{ duration: 0.2 }}
+                            >
+                              <ChevronRight size={14} className="text-secondary mx-auto" />
+                            </motion.div>
+                          </div>
+                        </div>
+
+                        {/* Expanded breakdown */}
+                        <AnimatePresence>
+                          {expandedRow === entry.id && (
+                            <motion.div
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }}
+                              transition={{ duration: 0.25 }}
+                              className="overflow-hidden"
+                            >
+                              <div className="px-6 pb-5 pt-1">
+                                <div className="p-4 rounded-xl bg-surface border border-border-light">
+                                  <div className="text-[11px] uppercase tracking-wider font-semibold text-secondary mb-3">
+                                    Full Formula Breakdown
+                                  </div>
+                                  <div className="space-y-2 font-mono text-[13px]">
+                                    <div className="flex justify-between items-center">
+                                      <span className="text-secondary">Base</span>
+                                      <span className="text-primary font-semibold">{entry.base}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center">
+                                      <span className="text-secondary">Multiplier (Streak {entry.multiplier}×)</span>
+                                      <span className="text-primary font-semibold">× {entry.multiplier}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center">
+                                      <span className="text-secondary">Bonus</span>
+                                      <span className="text-primary font-semibold">+ {entry.bonus}</span>
+                                    </div>
+                                    <div className="h-px bg-border my-1" />
+                                    <div className="flex justify-between items-center">
+                                      <span className="text-primary font-bold">Total</span>
+                                      <span className="text-primary font-[800] text-[15px]">{entry.total} pts</span>
+                                    </div>
+                                  </div>
+                                  <div className="mt-3 text-[11px] text-secondary">
+                                    {entry.base} × {entry.multiplier} + {entry.bonus} = {entry.total}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
                 </div>
               </div>
             </section>
           </div>
         );
-      case "Leaderboard":
-        return (
-          <div className="space-y-8">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-2">
-              <div>
-                <h4 className="text-2xl font-black text-slate-900">Global Leaderboard</h4>
-                <p className="text-sm text-slate-500 font-medium mt-1">Top kinetic explorers this season</p>
-              </div>
-              
-              <div className="flex flex-wrap items-center gap-3">
-                {/* Time Filter */}
-                <div className="p-1 bg-slate-100 rounded-2xl flex gap-1">
-                  {["This Week", "This Month", "All Time"].map((period) => (
-                    <button
-                      key={period}
-                      onClick={() => setTimeFilter(period)}
-                      className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                        timeFilter === period 
-                        ? "bg-white text-blue-600 shadow-sm" 
-                        : "text-slate-500 hover:text-slate-700"
-                      }`}
-                    >
-                      {period}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Category Filter */}
-                <div className="relative group">
-                  <button className="px-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-xs font-bold text-slate-700 flex items-center gap-2 hover:border-blue-200 transition-colors shadow-sm">
-                    <Filter size={14} className="text-slate-400" />
-                    <span>{categoryFilter}</span>
-                    <ChevronDown size={14} className="text-slate-400" />
-                  </button>
-                  <div className="absolute top-full right-0 mt-2 w-48 bg-white border border-slate-100 rounded-2xl shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 p-2">
-                    {["All Categories", "Sustainable", "Infrastructure", "Community", "Resource"].map((cat) => (
-                      <button
-                        key={cat}
-                        onClick={() => setCategoryFilter(cat)}
-                        className={`w-full text-left px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
-                          categoryFilter === cat 
-                          ? "bg-blue-50 text-blue-600" 
-                          : "text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        {cat}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="glass-panel rounded-[2.5rem] border border-white shadow-sm overflow-hidden">
-              <div className="p-8 grid grid-cols-1 md:grid-cols-3 gap-6 border-b border-slate-100 bg-blue-50/30">
-                {[
-                  { rank: 2, name: "Sarah Jenkins", points: "14,205", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100" },
-                  { rank: 1, name: "Alex Thorne", points: "15,482", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=100", featured: true },
-                  { rank: 3, name: "Marcus Chen", points: "13,890", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=100" },
-                ].sort((a, b) => a.rank - b.rank).map((user, i) => (
-                  <div key={i} className={`p-6 rounded-3xl flex flex-col items-center text-center gap-3 ${user.featured ? 'bg-white shadow-md border border-blue-100 scale-105 z-10' : 'bg-white/50'}`}>
-                    <div className="relative">
-                      <img src={user.avatar} alt={user.name} className="w-16 h-16 rounded-full border-4 border-white shadow-sm" referrerPolicy="no-referrer" />
-                      <div className={`absolute -bottom-2 -right-2 w-8 h-8 rounded-full flex items-center justify-center text-xs font-black text-white shadow-lg ${user.rank === 1 ? 'bg-amber-400' : user.rank === 2 ? 'bg-slate-300' : 'bg-orange-400'}`}>
-                        {user.rank}
-                      </div>
-                    </div>
-                    <div>
-                      <p className="font-bold text-slate-900">{user.name}</p>
-                      <p className="text-blue-600 font-black text-lg">{user.points}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <table className="w-full text-left border-collapse">
-                <tbody className="divide-y divide-slate-100">
-                  {[
-                    { rank: 4, name: "Elena Rodriguez", points: "12,100", trend: "up" },
-                    { rank: 5, name: "David Kim", points: "11,850", trend: "down" },
-                    { rank: 6, name: "Priya Sharma", points: "11,200", trend: "up" },
-                    { rank: 7, name: "Tom Wilson", points: "10,900", trend: "stable" },
-                  ].map((user, i) => (
-                    <tr key={i} className="hover:bg-white/50 transition-colors">
-                      <td className="px-8 py-5 text-sm font-black text-slate-400 w-16">{user.rank}</td>
-                      <td className="px-8 py-5">
-                        <div className="flex items-center gap-4">
-                          <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-                            <UserCircle size={20} />
-                          </div>
-                          <span className="text-sm font-bold text-slate-900">{user.name}</span>
-                        </div>
-                      </td>
-                      <td className="px-8 py-5 text-right font-black text-slate-900">{user.points}</td>
-                      <td className="px-8 py-5 text-center w-24">
-                        {user.trend === "up" ? <TrendingUp size={16} className="text-emerald-500 mx-auto" /> : <TrendingUp size={16} className="text-red-500 rotate-180 mx-auto" />}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        );
+      case "Evaluator":
+        return <SymptomEvaluator />;
       default:
         return (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center text-slate-300 mb-6">
-              <Bolt size={40} />
+            <div className="w-16 h-16 border border-border rounded-xl flex items-center justify-center text-secondary mb-6">
+              <Settings size={28} />
             </div>
-            <h4 className="text-2xl font-black text-slate-900">{activeTab}</h4>
-            <p className="text-slate-500 mt-2">This section is currently under construction.</p>
-            <button 
+            <h4 className="text-xl font-bold text-primary">{activeTab}</h4>
+            <p className="text-secondary mt-2 text-sm">This section is under construction.</p>
+            <button
               onClick={() => setActiveTab("Dashboard")}
-              className="mt-8 px-6 py-3 bg-blue-600 text-white font-bold rounded-2xl shadow-lg shadow-blue-500/20"
+              className="mt-8 px-6 py-3 bg-primary text-white font-semibold rounded-xl"
             >
               Back to Dashboard
             </button>
@@ -393,439 +1502,180 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="flex bg-slate-50 min-h-screen">
-      {/* Sidebar */}
-      <aside className="w-20 md:w-64 fixed left-0 top-0 h-full bg-slate-100 border-r border-slate-200 flex flex-col p-4 z-40">
-        <div className="mb-10 px-2 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center shrink-0 shadow-lg shadow-blue-500/20">
-            <Bolt className="text-white fill-white" size={20} />
+    <div className="flex bg-surface min-h-screen">
+      {/* ── Sidebar ── */}
+      <aside className="w-16 md:w-60 fixed left-0 top-0 h-full bg-white border-r border-border flex flex-col p-3 z-40">
+        <div className="mb-8 px-2 flex items-center gap-3 py-2">
+          <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center shrink-0">
+            <span className="text-white text-[13px] font-[800]">O</span>
           </div>
           <div className="hidden md:block">
-            <h2 className="text-slate-900 font-bold text-sm tracking-tight">Kinetic Core</h2>
-            <p className="text-slate-500 text-[10px] uppercase tracking-wider font-bold">Level 42 Explorer</p>
+            <h2 className="text-primary font-bold text-sm tracking-tight">OERS</h2>
+            <p className="text-secondary text-[10px] font-medium">Dashboard</p>
           </div>
         </div>
 
-        <nav className="flex-1 flex flex-col gap-2">
+        <nav className="flex-1 flex flex-col gap-1">
           {[
-            { icon: <LayoutDashboard size={20} />, label: "Dashboard" },
-            { icon: <Trophy size={20} />, label: "Leaderboard" },
-            { icon: <Scale size={20} />, label: "Rules" },
-            { icon: <History size={20} />, label: "Activity" },
-            { icon: <FileText size={20} />, label: "API Docs" },
+            { icon: <LayoutDashboard size={18} />, label: "Dashboard" },
+            { icon: <Activity size={18} />, label: "Evaluator" },
+            { icon: <Trophy size={18} />, label: "Leaderboard" },
+            { icon: <Scale size={18} />, label: "Rules" },
+            { icon: <History size={18} />, label: "Activity" },
+            { icon: <FileText size={18} />, label: "API Docs" },
           ].map((item, i) => (
-            <button 
+            <button
               key={i}
               onClick={() => setActiveTab(item.label)}
-              className={`flex items-center gap-4 px-3 py-3 rounded-2xl transition-all w-full text-left ${
-                activeTab === item.label 
-                ? "bg-white text-blue-600 shadow-sm font-bold" 
-                : "text-slate-500 hover:text-blue-600 hover:bg-white/50"
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 w-full text-left text-[13px] ${
+                activeTab === item.label
+                  ? "bg-surface text-primary font-semibold border border-border"
+                  : "text-secondary hover:text-primary hover:bg-surface/50"
               }`}
             >
               <div className="shrink-0">{item.icon}</div>
-              <span className="hidden md:block text-sm">{item.label}</span>
+              <span className="hidden md:block">{item.label}</span>
             </button>
           ))}
         </nav>
 
-        <div className="mt-auto pt-4 border-t border-slate-200">
-          <button 
-            onClick={() => setActiveTab("Settings")}
-            className={`flex items-center gap-4 px-3 py-3 transition-all rounded-2xl w-full text-left ${
-              activeTab === "Settings" 
-              ? "bg-white text-blue-600 shadow-sm font-bold" 
-              : "text-slate-500 hover:text-blue-600 hover:bg-white/50"
-            }`}
-          >
-            <Settings size={20} />
-            <span className="hidden md:block text-sm">Settings</span>
+        <div className="mt-auto pt-3 border-t border-border-light">
+          <button className="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 w-full text-left text-[13px] text-secondary hover:text-primary hover:bg-surface/50">
+            <Settings size={18} />
+            <span className="hidden md:block">Settings</span>
           </button>
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 ml-20 md:ml-64 min-h-screen flex flex-col">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 bg-white/70 backdrop-blur-xl px-8 py-4 flex justify-between items-center border-b border-slate-200">
-          <div className="flex items-center gap-8">
-            <h1 className="text-2xl font-black text-gradient tracking-tight">Luminous Kinetic</h1>
-            <div className="hidden lg:flex items-center bg-slate-100 px-4 py-2 rounded-full gap-3 w-72 border border-slate-200/50">
-              <Search className="text-slate-400" size={16} />
-              <input 
-                type="text" 
-                placeholder="Search metrics..." 
-                className="bg-transparent border-none text-xs focus:ring-0 w-full placeholder:text-slate-400 font-medium"
+      {/* ── Main ── */}
+      <main className="flex-1 ml-16 md:ml-60 min-h-screen flex flex-col">
+        <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-xl px-6 py-3.5 flex justify-between items-center border-b border-border">
+          <h1 className="text-[16px] font-[700] text-primary tracking-tight">Dashboard</h1>
+          <div className="flex items-center gap-3">
+            <div className="hidden lg:flex items-center bg-surface px-3 py-2 rounded-lg gap-2 w-56 border border-border-light">
+              <Search className="text-secondary" size={14} />
+              <input
+                type="text"
+                placeholder="Search actions, rules..."
+                className="bg-transparent border-none text-xs focus:ring-0 focus:outline-none w-full placeholder:text-secondary font-medium"
               />
             </div>
-          </div>
-          
-          <div className="flex items-center gap-4">
-            <button className="w-10 h-10 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500 transition-all">
-              <Coins size={20} />
-            </button>
-            <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
-              <div className="text-right hidden sm:block">
-                <p className="text-xs font-bold text-slate-900">Alex Thorne</p>
-                <p className="text-[10px] text-slate-500 font-bold">MVP Member</p>
-              </div>
-              <img 
-                className="w-10 h-10 rounded-full object-cover ring-2 ring-blue-500/10" 
-                src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=100" 
-                alt="User profile"
-                referrerPolicy="no-referrer"
-              />
+            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+              <span className="text-white text-[11px] font-bold">AT</span>
             </div>
           </div>
         </header>
 
-        {/* Dashboard Body */}
-        <div className="p-8 max-w-7xl mx-auto w-full">
+        <div className="p-6 max-w-[1100px] mx-auto w-full">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25 }}
             >
               {renderContent()}
             </motion.div>
           </AnimatePresence>
         </div>
-
-        {/* Dashboard Footer */}
-        <footer className="w-full py-10 mt-auto flex flex-col items-center gap-4 px-8 border-t border-slate-200 bg-slate-50">
-          <div className="flex gap-10">
-            <a href="#" className="text-slate-400 hover:text-blue-600 transition-colors text-[10px] tracking-widest uppercase font-black">Privacy</a>
-            <a href="#" className="text-slate-400 hover:text-blue-600 transition-colors text-[10px] tracking-widest uppercase font-black">Terms</a>
-            <a href="#" className="text-slate-400 hover:text-blue-600 transition-colors text-[10px] tracking-widest uppercase font-black">Hackathon Badge</a>
-          </div>
-          <div className="text-sm font-bold text-slate-900">Luminous Kinetic</div>
-          <p className="text-slate-400 text-[10px] tracking-widest uppercase font-bold">© 2024 Luminous Kinetic. Built for the Future.</p>
-        </footer>
-
-        {/* FAB */}
-        <div className="fixed bottom-10 right-10 z-50">
-          <button 
-            onClick={() => setIsLogModalOpen(true)}
-            className="w-16 h-16 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-2xl shadow-blue-500/30 flex items-center justify-center hover:scale-110 active:scale-90 transition-transform group"
-          >
-            <Plus size={32} />
-            <div className="absolute right-full mr-4 bg-slate-900 text-white text-[10px] font-black px-4 py-2 rounded-xl opacity-0 group-hover:opacity-100 pointer-events-none whitespace-nowrap transition-opacity shadow-xl">
-              Log Activity
-            </div>
-          </button>
-        </div>
-
-        {/* Log Activity Modal */}
-        <AnimatePresence>
-          {isLogModalOpen && (
-            <div className="fixed inset-0 z-[60] flex items-center justify-center p-6">
-              <motion.div 
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setIsLogModalOpen(false)}
-                className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
-              />
-              <motion.div 
-                initial={{ opacity: 0, scale: 0.9, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.9, y: 20 }}
-                className="relative bg-white w-full max-w-lg rounded-[3rem] shadow-2xl overflow-hidden border border-slate-100"
-              >
-                <div className="p-10">
-                  <div className="flex justify-between items-start mb-8">
-                    <div>
-                      <h3 className="text-3xl font-black text-slate-900">Log Activity</h3>
-                      <p className="text-sm text-slate-500 font-medium mt-1">Record your kinetic contribution</p>
-                    </div>
-                    <button 
-                      onClick={() => setIsLogModalOpen(false)}
-                      className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400"
-                    >
-                      <Plus className="rotate-45" size={24} />
-                    </button>
-                  </div>
-
-                  <div className="space-y-6">
-                    <div className="space-y-2">
-                      <label className="text-[10px] uppercase font-black text-slate-400 tracking-widest px-1">Activity Type</label>
-                      <select className="w-full bg-slate-50 border-none rounded-2xl px-4 py-4 text-sm font-bold focus:ring-2 focus:ring-blue-500/20">
-                        <option>Sustainable Commute</option>
-                        <option>Infrastructure Audit</option>
-                        <option>Community Check-in</option>
-                        <option>Resource Optimization</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label className="text-[10px] uppercase font-black text-slate-400 tracking-widest px-1">Description</label>
-                      <textarea 
-                        placeholder="What did you achieve today?"
-                        rows={3}
-                        className="w-full bg-slate-50 border-none rounded-2xl px-4 py-4 text-sm font-bold focus:ring-2 focus:ring-blue-500/20 placeholder:text-slate-300"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="p-4 bg-blue-50 rounded-2xl border border-blue-100">
-                        <p className="text-[10px] font-black text-blue-400 uppercase tracking-wider mb-1">Potential Gain</p>
-                        <p className="text-2xl font-black text-blue-600">+85 pts</p>
-                      </div>
-                      <div className="p-4 bg-purple-50 rounded-2xl border border-purple-100">
-                        <p className="text-[10px] font-black text-purple-400 uppercase tracking-wider mb-1">Multiplier</p>
-                        <p className="text-2xl font-black text-purple-600">x1.5</p>
-                      </div>
-                    </div>
-
-                    <button 
-                      onClick={() => setIsLogModalOpen(false)}
-                      className="w-full py-5 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-black rounded-2xl shadow-xl shadow-blue-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
-                    >
-                      Commit Activity
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
       </main>
-    </div>
-  );
-};
 
-// --- Landing Page Component ---
+      {/* ── Floating Points ── */}
+      <FloatingPoints floats={floats} />
 
-const LandingPage = ({ onEnterDashboard }: { onEnterDashboard: () => void }) => {
-  return (
-    <div className="min-h-screen flex flex-col">
-      {/* Header */}
-      <header className="fixed top-0 z-50 w-full bg-white/70 backdrop-blur-xl border-b border-slate-200/50">
-        <nav className="flex justify-between items-center px-6 py-4 w-full max-w-7xl mx-auto">
-          <div className="flex items-center gap-10">
-            <span className="text-2xl font-black text-gradient tracking-tight">
-              Luminous Kinetic
-            </span>
-            <div className="hidden md:flex items-center gap-8">
-              <button onClick={onEnterDashboard} className="text-slate-500 hover:text-blue-600 transition-colors font-medium">Dashboard</button>
-              <a href="#" className="text-slate-500 hover:text-blue-600 transition-colors font-medium">Leaderboard</a>
-              <a href="#" className="text-slate-500 hover:text-blue-600 transition-colors font-medium">Rules</a>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <button className="p-2 text-slate-500 hover:bg-blue-50 rounded-full transition-all">
-              <Coins size={20} />
-            </button>
-            <button className="p-2 text-slate-500 hover:bg-blue-50 rounded-full transition-all">
-              <UserCircle size={24} />
-            </button>
-          </div>
-        </nav>
-      </header>
+      {/* ── Toast ── */}
+      <ToastContainer toasts={toasts} />
 
-      <main className="flex-grow">
-        {/* Hero Section */}
-        <section className="relative min-h-screen flex flex-col items-center justify-center pt-20 overflow-hidden">
-          <div className="absolute inset-0 kinetic-mesh opacity-10 pointer-events-none" />
-          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-[120px] pointer-events-none" />
-          <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-[120px] pointer-events-none" />
-          
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            className="relative z-10 text-center px-6 max-w-5xl mx-auto"
-          >
-            <span className="inline-block px-4 py-1.5 rounded-full bg-slate-100 text-blue-600 text-[10px] font-bold tracking-widest uppercase mb-8">
-              Open Reward Infrastructure
-            </span>
-            <h1 className="text-6xl md:text-8xl font-black tracking-tighter mb-8 leading-[1.1]">
-              <span className="text-gradient">Build. Act. Earn. Compete.</span>
-            </h1>
-            <p className="text-lg md:text-2xl text-slate-600 max-w-3xl mx-auto mb-12 font-medium leading-relaxed">
-              The first reward system where the rules are fully transparent and infinitely configurable. 
-              Designed for teams who value visibility over black boxes.
-            </p>
-            
-            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-              <button 
-                onClick={onEnterDashboard}
-                className="px-8 py-4 bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 text-white font-bold rounded-2xl shadow-lg shadow-blue-500/20 hover:scale-105 transition-transform flex items-center gap-2"
-              >
-                Start Building
-                <Rocket size={20} />
-              </button>
-              <button className="px-8 py-4 bg-white text-slate-900 font-bold rounded-2xl border border-slate-200 hover:bg-slate-50 transition-colors flex items-center gap-2">
-                Watch Demo
-                <PlayCircle size={20} />
-              </button>
-            </div>
-          </motion.div>
-
-          {/* Dashboard Preview */}
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.4, duration: 0.8 }}
-            className="mt-20 w-full max-w-6xl px-6 relative"
-          >
-            <div className="rounded-3xl overflow-hidden glass-panel border border-white shadow-2xl">
-              <div className="flex items-center px-4 py-3 bg-slate-100/50 gap-2 border-b border-slate-200/50">
-                <div className="w-3 h-3 rounded-full bg-red-400" />
-                <div className="w-3 h-3 rounded-full bg-amber-400" />
-                <div className="w-3 h-3 rounded-full bg-emerald-400" />
-                <div className="ml-4 px-3 py-1 bg-white rounded-lg text-[10px] font-mono text-slate-400">
-                  kinetic-core-engine / main.yaml
-                </div>
-              </div>
-              <div className="p-8 aspect-video md:aspect-[21/9] flex items-center justify-center bg-slate-900 overflow-hidden relative">
-                <img 
-                  className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-overlay" 
-                  src="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&q=80&w=2070" 
-                  alt="Code background"
-                  referrerPolicy="no-referrer"
-                />
-                <div className="relative z-10 flex flex-col items-center justify-center gap-8 w-full max-w-md">
-                  <div className="flex gap-6">
-                    <div className="px-8 py-10 rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 text-center min-w-[160px]">
-                      <div className="text-4xl font-black text-white">420</div>
-                      <div className="text-[10px] uppercase tracking-widest text-indigo-300 font-bold mt-1">Kinetix</div>
-                    </div>
-                    <div className="px-8 py-10 rounded-3xl bg-white/5 backdrop-blur-md border border-white/10 text-center min-w-[160px]">
-                      <div className="text-4xl font-black text-white/50">+15</div>
-                      <div className="text-[10px] uppercase tracking-widest text-white/30 font-bold mt-1">Bonus</div>
-                    </div>
+      {/* ── Rules Editor Modal ── */}
+      <AnimatePresence>
+        {isRulesModalOpen && (
+          <div className="fixed inset-0 z-[80] flex items-center justify-center p-6">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsRulesModalOpen(false)}
+              className="absolute inset-0 bg-primary/20 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 16 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className="relative bg-white w-full max-w-md rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.12)] border border-border overflow-hidden"
+            >
+              <div className="p-6 border-b border-border-light">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-[18px] font-[700] text-primary">Edit Reward Rules</h3>
+                    <p className="text-[12px] text-secondary mt-0.5">Changes apply immediately</p>
                   </div>
-                  <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
-                    <motion.div 
-                      initial={{ width: 0 }}
-                      animate={{ width: '66%' }}
-                      transition={{ delay: 1, duration: 1.5 }}
-                      className="h-full bg-gradient-to-r from-blue-400 to-purple-500" 
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        </section>
-
-        {/* Features Section */}
-        <section className="py-32 bg-slate-50 px-6">
-          <div className="max-w-7xl mx-auto">
-            <div className="grid md:grid-cols-3 gap-10">
-              {[
-                {
-                  icon: <Lightbulb className="text-blue-600" size={32} />,
-                  title: "WHY: Clear Explanations",
-                  desc: "No more hidden algorithms. Users understand exactly how they are measured and what they need to achieve to unlock the next tier.",
-                  bg: "bg-blue-50"
-                },
-                {
-                  icon: <VisibilityIcon />,
-                  title: "HOW: Logic Visibility",
-                  desc: "A real-time trace of every point awarded. Audit the system directly from the dashboard with complete cryptographic proof.",
-                  bg: "bg-purple-50",
-                  iconColor: "text-purple-600"
-                },
-                {
-                  icon: <TuneIcon />,
-                  title: "OPEN: Modifiable Rules",
-                  desc: "Configurable YAML engines allow you to swap behaviors in seconds. Fork existing reward patterns or build your own from scratch.",
-                  bg: "bg-indigo-50",
-                  iconColor: "text-indigo-600"
-                }
-              ].map((feature, i) => (
-                <motion.div 
-                  key={i}
-                  whileHover={{ y: -10 }}
-                  className="p-10 rounded-[2.5rem] bg-white shadow-sm border border-slate-100 transition-all"
-                >
-                  <div className={`w-16 h-16 rounded-2xl ${feature.bg} flex items-center justify-center mb-8`}>
-                    <div className={feature.iconColor || "text-blue-600"}>{feature.icon}</div>
-                  </div>
-                  <h3 className="text-2xl font-bold text-slate-900 mb-4">{feature.title}</h3>
-                  <p className="text-slate-600 leading-relaxed">
-                    {feature.desc}
-                  </p>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Live Demo Section */}
-        <section className="py-20 bg-white overflow-hidden">
-          <div className="max-w-7xl mx-auto px-6">
-            <div className="flex flex-col lg:flex-row items-center justify-between gap-12 p-10 rounded-[3rem] bg-slate-50 border border-slate-200/50">
-              <div className="flex flex-col gap-2 shrink-0">
-                <span className="text-[10px] font-bold text-blue-600 tracking-widest uppercase">Live Demo System</span>
-                <h2 className="text-4xl font-black tracking-tight text-slate-900">Experience the Logic Flow</h2>
-              </div>
-              
-              <div className="flex flex-1 items-center gap-6 md:gap-12 justify-center w-full">
-                <div className="relative">
-                  <button className="group p-8 bg-white rounded-full shadow-xl hover:shadow-2xl transition-all active:scale-90">
-                    <MousePointer2 className="text-purple-600" size={32} />
+                  <button
+                    onClick={() => setIsRulesModalOpen(false)}
+                    className="w-8 h-8 rounded-lg border border-border flex items-center justify-center text-secondary hover:text-primary hover:bg-surface transition-all"
+                  >
+                    <Plus className="rotate-45" size={16} />
                   </button>
-                  <div className="absolute -top-4 -right-4 w-12 h-12 bg-purple-600 text-white rounded-full flex items-center justify-center text-sm font-black shadow-lg">
-                    +50
-                  </div>
-                </div>
-                
-                <ArrowRight className="text-slate-300" size={24} />
-                
-                <div className="flex flex-col gap-3 w-full max-w-[200px]">
-                  <div className="h-2.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                    <div className="h-full bg-purple-600 w-3/4" />
-                  </div>
-                  <div className="flex justify-between text-[10px] font-bold text-slate-400 tracking-wider">
-                    <span>PROGRESS</span>
-                    <span>75%</span>
-                  </div>
-                </div>
-                
-                <ArrowRight className="text-slate-300" size={24} />
-                
-                <div className="bg-slate-900 p-6 rounded-2xl font-mono text-[11px] text-emerald-400 w-full max-w-[280px] shadow-inner border border-white/5">
-                  <div className="opacity-40 mb-1">[09:41:02] ACTION_COMMIT</div>
-                  <div className="mb-1">&gt; USER_01 -&gt; EARN(50)</div>
-                  <div className="text-white">&gt; SIG: valid_0x4f...</div>
                 </div>
               </div>
-            </div>
-          </div>
-        </section>
-      </main>
 
-      {/* Footer */}
-      <footer className="w-full py-16 bg-slate-50 border-t border-slate-200">
-        <div className="max-w-7xl mx-auto px-8 flex flex-col md:flex-row items-center justify-between gap-10">
-          <div className="flex flex-col items-center md:items-start gap-4">
-            <span className="text-lg font-bold text-slate-900">Luminous Kinetic</span>
-            <p className="text-[10px] tracking-widest uppercase text-slate-400 font-semibold">
-              © 2024 Luminous Kinetic. Built for the Future.
-            </p>
+              <div className="p-6 space-y-4">
+                {Object.entries(editRules).map(([key, value]) => (
+                  <div key={key} className="flex items-center justify-between">
+                    <label className="text-[13px] font-medium text-primary capitalize">
+                      {key.replace('_', ' ')}
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setEditRules(prev => ({ ...prev, [key]: Math.max(0, prev[key as keyof typeof prev] - 5) }))}
+                        className="w-8 h-8 rounded-lg border border-border flex items-center justify-center text-secondary hover:text-primary hover:bg-surface transition-all"
+                      >
+                        <Minus size={12} />
+                      </button>
+                      <div className="w-16 text-center">
+                        <input
+                          type="number"
+                          value={value}
+                          onChange={(e) => setEditRules(prev => ({ ...prev, [key]: Math.max(0, parseInt(e.target.value) || 0) }))}
+                          className="w-full text-center text-[15px] font-[700] text-primary bg-surface border border-border-light rounded-lg py-2 focus:outline-none focus:border-primary transition-colors"
+                        />
+                      </div>
+                      <button
+                        onClick={() => setEditRules(prev => ({ ...prev, [key]: prev[key as keyof typeof prev] + 5 }))}
+                        className="w-8 h-8 rounded-lg border border-border flex items-center justify-center text-secondary hover:text-primary hover:bg-surface transition-all"
+                      >
+                        <Plus size={12} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="p-6 border-t border-border-light flex items-center justify-between gap-3">
+                <button
+                  onClick={() => setIsRulesModalOpen(false)}
+                  className="px-5 py-2.5 rounded-xl border border-border text-[13px] font-semibold text-secondary hover:text-primary hover:bg-surface transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={saveRules}
+                  className="px-5 py-2.5 rounded-xl bg-primary text-white text-[13px] font-semibold shadow-[0_2px_8px_rgba(0,0,0,0.08)] hover:shadow-[0_4px_16px_rgba(0,0,0,0.12)] transition-all"
+                >
+                  Save & Apply
+                </button>
+              </div>
+            </motion.div>
           </div>
-          
-          <div className="flex items-center gap-10">
-            <a href="#" className="text-[10px] tracking-widest uppercase text-slate-500 font-bold hover:text-purple-600 transition-colors">Privacy</a>
-            <a href="#" className="text-[10px] tracking-widest uppercase text-slate-500 font-bold hover:text-purple-600 transition-colors">Terms</a>
-            <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100">
-              <CheckCircle2 size={14} />
-              <span className="text-[10px] tracking-widest uppercase font-black">Hackathon Badge</span>
-            </div>
-          </div>
-        </div>
-      </footer>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
 
-// --- Main App Component ---
+
+// ─── Main App ───────────────────────────────────────────────────
 
 export default function App() {
   const [view, setView] = useState<'landing' | 'dashboard'>('landing');
@@ -833,22 +1683,22 @@ export default function App() {
   return (
     <AnimatePresence mode="wait">
       {view === 'landing' ? (
-        <motion.div 
+        <motion.div
           key="landing"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.4 }}
         >
           <LandingPage onEnterDashboard={() => setView('dashboard')} />
         </motion.div>
       ) : (
-        <motion.div 
+        <motion.div
           key="dashboard"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.4 }}
         >
           <Dashboard />
         </motion.div>
