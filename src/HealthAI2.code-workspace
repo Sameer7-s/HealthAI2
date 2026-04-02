@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": ".."
+		},
+		{
+			"path": "../../../Env HealthAi"
+		}
+	],
+	"settings": {
+		"git.ignoreLimitWarning": true
+	}
+}

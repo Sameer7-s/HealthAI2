@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Plus,
   Minus,
@@ -10,220 +10,26 @@ import {
   X,
   Search,
   Loader2,
-  ArrowRight,
   Info,
-  Target,
   Brain,
   Stethoscope,
+  RefreshCw,
+  ClipboardList,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-
-// ─── Medical Knowledge Base ─────────────────────────────────────
-const SYMPTOM_DATABASE = [
-  'fever', 'cough', 'fatigue', 'headache', 'sore throat',
-  'body aches', 'chills', 'shortness of breath', 'nausea',
-  'vomiting', 'diarrhea', 'runny nose', 'sneezing', 'chest pain',
-  'dizziness', 'loss of appetite', 'sweating', 'rash', 'joint pain',
-  'muscle weakness', 'blurred vision', 'abdominal pain', 'weight loss',
-  'insomnia', 'anxiety', 'rapid heartbeat', 'swollen lymph nodes',
-  'dry cough', 'productive cough', 'wheezing', 'congestion',
-];
-
-interface ConditionMap {
-  symptoms: string[];
-  criticalSymptoms: string[];
-  suggestedDiagnosis: string;
-}
-
-const CONDITIONS: Record<string, ConditionMap> = {
-  'influenza': {
-    symptoms: ['fever', 'cough', 'fatigue', 'headache', 'body aches', 'chills', 'sore throat'],
-    criticalSymptoms: ['fever', 'body aches', 'fatigue'],
-    suggestedDiagnosis: 'Influenza (Flu)',
-  },
-  'common cold': {
-    symptoms: ['runny nose', 'sneezing', 'sore throat', 'cough', 'congestion', 'headache', 'fatigue'],
-    criticalSymptoms: ['runny nose', 'sneezing', 'sore throat'],
-    suggestedDiagnosis: 'Common Cold',
-  },
-  'covid-19': {
-    symptoms: ['fever', 'dry cough', 'fatigue', 'loss of appetite', 'shortness of breath', 'body aches', 'headache', 'sore throat'],
-    criticalSymptoms: ['fever', 'dry cough', 'shortness of breath'],
-    suggestedDiagnosis: 'COVID-19',
-  },
-  'pneumonia': {
-    symptoms: ['fever', 'productive cough', 'shortness of breath', 'chest pain', 'fatigue', 'chills', 'sweating', 'nausea'],
-    criticalSymptoms: ['fever', 'productive cough', 'shortness of breath', 'chest pain'],
-    suggestedDiagnosis: 'Pneumonia',
-  },
-  'gastroenteritis': {
-    symptoms: ['nausea', 'vomiting', 'diarrhea', 'abdominal pain', 'fever', 'fatigue', 'loss of appetite', 'headache'],
-    criticalSymptoms: ['nausea', 'vomiting', 'diarrhea'],
-    suggestedDiagnosis: 'Gastroenteritis',
-  },
-  'migraine': {
-    symptoms: ['headache', 'nausea', 'blurred vision', 'dizziness', 'fatigue', 'insomnia', 'anxiety'],
-    criticalSymptoms: ['headache', 'nausea', 'blurred vision'],
-    suggestedDiagnosis: 'Migraine',
-  },
-};
-
-// ─── Types ──────────────────────────────────────────────────────
-interface ScoringRules {
-  symptom_match: number;
-  correct_diagnosis: number;
-  partial_match: number;
-  missing_penalty: number;
-}
-
-interface EvaluationResult {
-  score: number;
-  maxScore: number;
-  status: 'accurate' | 'partial' | 'incorrect';
-  matchedSymptoms: string[];
-  missingSymptoms: string[];
-  extraSymptoms: string[];
-  diagnosisMatch: 'exact' | 'partial' | 'none';
-  suggestedDiagnosis: string;
-  confidence: number;
-  breakdown: {
-    label: string;
-    value: number;
-    description: string;
-  }[];
-  reasons: {
-    text: string;
-    value: string;
-    type: 'positive' | 'negative' | 'neutral';
-  }[];
-}
-
-// ─── Scoring Engine ─────────────────────────────────────────────
-function evaluateCase(
-  symptoms: string[],
-  diagnosis: string,
-  rules: ScoringRules
-): EvaluationResult {
-  const diagLower = diagnosis.toLowerCase().trim();
-  const symptomsLower = symptoms.map(s => s.toLowerCase());
-
-  // Find best matching condition
-  let bestMatch = '';
-  let bestScore = 0;
-  for (const [name, condition] of Object.entries(CONDITIONS)) {
-    const matchCount = symptomsLower.filter(s => condition.symptoms.includes(s)).length;
-    const score = matchCount / condition.symptoms.length;
-    if (score > bestScore) {
-      bestScore = score;
-      bestMatch = name;
-    }
-  }
-
-  if (!bestMatch) bestMatch = Object.keys(CONDITIONS)[0];
-  const condition = CONDITIONS[bestMatch];
-
-  const matchedSymptoms = symptomsLower.filter(s => condition.symptoms.includes(s));
-  const missingSymptoms = condition.criticalSymptoms.filter(s => !symptomsLower.includes(s));
-  const extraSymptoms = symptomsLower.filter(s => !condition.symptoms.includes(s));
-
-  // Diagnosis matching
-  let diagnosisMatch: 'exact' | 'partial' | 'none' = 'none';
-  const conditionNames = [bestMatch, condition.suggestedDiagnosis.toLowerCase()];
-  if (conditionNames.some(n => diagLower.includes(n) || n.includes(diagLower))) {
-    diagnosisMatch = 'exact';
-  } else {
-    // Check partial via keywords
-    const diagWords = diagLower.split(/\s+/);
-    const condWords = conditionNames.flatMap(n => n.split(/[\s-]+/));
-    if (diagWords.some(w => condWords.includes(w) && w.length > 3)) {
-      diagnosisMatch = 'partial';
-    }
-  }
-
-  // Calculate score
-  const symptomPoints = matchedSymptoms.length * rules.symptom_match;
-  const diagnosisPoints = diagnosisMatch === 'exact'
-    ? rules.correct_diagnosis
-    : diagnosisMatch === 'partial'
-    ? rules.partial_match
-    : 0;
-  const missingPenalty = missingSymptoms.length * Math.abs(rules.missing_penalty);
-
-  const rawScore = symptomPoints + diagnosisPoints - missingPenalty;
-  const maxPossible = (condition.symptoms.length * rules.symptom_match) + rules.correct_diagnosis;
-  const score = Math.max(0, Math.min(100, Math.round((rawScore / maxPossible) * 100)));
-
-  const confidence = Math.round(
-    (matchedSymptoms.length / Math.max(condition.symptoms.length, 1)) * 100
-  );
-
-  const status: 'accurate' | 'partial' | 'incorrect' = 
-    score >= 70 ? 'accurate' : score >= 40 ? 'partial' : 'incorrect';
-
-  // Build reasons
-  const reasons: EvaluationResult['reasons'] = [];
-  if (matchedSymptoms.length > 0) {
-    reasons.push({
-      text: `Correct symptoms identified: ${matchedSymptoms.length}/${condition.symptoms.length}`,
-      value: `+${symptomPoints}`,
-      type: 'positive',
-    });
-  }
-  if (diagnosisMatch === 'exact') {
-    reasons.push({
-      text: `Diagnosis matches perfectly`,
-      value: `+${rules.correct_diagnosis}`,
-      type: 'positive',
-    });
-  } else if (diagnosisMatch === 'partial') {
-    reasons.push({
-      text: `Diagnosis partially matches`,
-      value: `+${rules.partial_match}`,
-      type: 'neutral',
-    });
-  } else {
-    reasons.push({
-      text: `Diagnosis does not match expected condition`,
-      value: `+0`,
-      type: 'negative',
-    });
-  }
-  if (missingSymptoms.length > 0) {
-    reasons.push({
-      text: `Missing ${missingSymptoms.length} critical symptom${missingSymptoms.length > 1 ? 's' : ''}`,
-      value: `-${missingPenalty}`,
-      type: 'negative',
-    });
-  }
-  if (extraSymptoms.length > 0) {
-    reasons.push({
-      text: `${extraSymptoms.length} unrelated symptom${extraSymptoms.length > 1 ? 's' : ''} entered`,
-      value: '0',
-      type: 'neutral',
-    });
-  }
-
-  // Build breakdown
-  const breakdown = [
-    { label: 'Symptom Match', value: symptomPoints, description: `${matchedSymptoms.length} symptoms × ${rules.symptom_match} pts` },
-    { label: 'Diagnosis Accuracy', value: diagnosisPoints, description: diagnosisMatch === 'exact' ? 'Exact match' : diagnosisMatch === 'partial' ? 'Partial match' : 'No match' },
-    { label: 'Missing Data Penalty', value: -missingPenalty, description: `${missingSymptoms.length} critical symptoms missed` },
-  ];
-
-  return {
-    score,
-    maxScore: 100,
-    status,
-    matchedSymptoms,
-    missingSymptoms,
-    extraSymptoms,
-    diagnosisMatch,
-    suggestedDiagnosis: condition.suggestedDiagnosis,
-    confidence,
-    breakdown,
-    reasons,
-  };
-}
+import {
+  SYMPTOM_OPTIONS,
+  DIAGNOSIS_OPTIONS,
+  DIAGNOSIS_ALIASES,
+  evaluate,
+  getRandomCase,
+  resolveSymptom,
+  resolveDiagnosis,
+  normalizeText,
+  type ScoringRules,
+  type EvaluationResult,
+  type CaseEntry,
+} from './caseLibrary';
 
 // ─── Count-Up Hook ──────────────────────────────────────────────
 const useScoreCountUp = (target: number, active: boolean) => {
@@ -250,6 +56,7 @@ export default function SymptomEvaluator() {
   const [symptoms, setSymptoms] = useState<string[]>([]);
   const [symptomInput, setSymptomInput] = useState('');
   const [diagnosis, setDiagnosis] = useState('');
+  const [diagnosisInput, setDiagnosisInput] = useState('');
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [result, setResult] = useState<EvaluationResult | null>(null);
   const [showResult, setShowResult] = useState(false);
@@ -258,63 +65,149 @@ export default function SymptomEvaluator() {
   const [inputError, setInputError] = useState('');
   const [shakeInput, setShakeInput] = useState(false);
 
+  // ── Case state ──
+  const [currentCase, setCurrentCase] = useState<CaseEntry | null>(null);
+
   const [rules, setRules] = useState<ScoringRules>({
     symptom_match: 10,
     correct_diagnosis: 40,
-    partial_match: 20,
+    partial_match: 5,
     missing_penalty: -10,
   });
   const [editRules, setEditRules] = useState({ ...rules });
 
-  // ── Autocomplete ──
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const filteredSuggestions = SYMPTOM_DATABASE.filter(
-    s => s.includes(symptomInput.toLowerCase()) && !symptoms.includes(s)
-  ).slice(0, 6);
+  // ── Symptom Autocomplete ──
+  const [showSymptomSuggestions, setShowSymptomSuggestions] = useState(false);
+  const [symptomHighlight, setSymptomHighlight] = useState(-1);
+  const symptomInputRef = useRef<HTMLInputElement>(null);
+
+  const filteredSymptomSuggestions = useMemo(() => {
+    if (!symptomInput.trim()) return [];
+    const query = normalizeText(symptomInput);
+    const resolvedSymptoms = symptoms.map(resolveSymptom);
+    return SYMPTOM_OPTIONS.filter(
+      s => s.includes(query) && !resolvedSymptoms.includes(resolveSymptom(s))
+    ).slice(0, 8);
+  }, [symptomInput, symptoms]);
+
+  // ── Diagnosis Autocomplete ──
+  const [showDiagnosisSuggestions, setShowDiagnosisSuggestions] = useState(false);
+  const [diagnosisHighlight, setDiagnosisHighlight] = useState(-1);
+  const diagnosisInputRef = useRef<HTMLInputElement>(null);
+
+  // Build full diagnosis options including aliases
+  const allDiagnosisOptions = useMemo(() => {
+    const opts = new Set<string>();
+    DIAGNOSIS_OPTIONS.forEach(d => opts.add(d));
+    Object.keys(DIAGNOSIS_ALIASES).forEach(a => opts.add(a));
+    return Array.from(opts).sort();
+  }, []);
+
+  const filteredDiagnosisSuggestions = useMemo(() => {
+    if (!diagnosisInput.trim()) return [];
+    const query = normalizeText(diagnosisInput);
+    return allDiagnosisOptions.filter(
+      d => d.includes(query)
+    ).slice(0, 8);
+  }, [diagnosisInput, allDiagnosisOptions]);
 
   // ── Score count-up ──
   const displayScore = useScoreCountUp(result?.score ?? 0, showResult);
 
+  // ── Load New Case ──
+  const loadNewCase = () => {
+    const c = getRandomCase();
+    setCurrentCase(c);
+    // Show a subset of symptoms (simulate patient presenting some but not all)
+    const shuffled = [...c.symptoms].sort(() => Math.random() - 0.5);
+    const count = Math.max(3, Math.floor(shuffled.length * 0.7));
+    setSymptoms(shuffled.slice(0, count).map(s => s.toLowerCase().trim()));
+    setDiagnosis('');
+    setDiagnosisInput('');
+    setResult(null);
+    setShowResult(false);
+    setInputError('');
+  };
+
   // ── Add symptom ──
   const addSymptom = (symptom: string) => {
-    const s = symptom.toLowerCase().trim();
-    if (s && !symptoms.includes(s)) {
-      setSymptoms(prev => [...prev, s]);
+    const resolved = resolveSymptom(symptom);
+    const existing = symptoms.map(resolveSymptom);
+    if (resolved && !existing.includes(resolved)) {
+      setSymptoms(prev => [...prev, resolved]);
     }
     setSymptomInput('');
-    setShowSuggestions(false);
-    inputRef.current?.focus();
+    setShowSymptomSuggestions(false);
+    setSymptomHighlight(-1);
+    symptomInputRef.current?.focus();
   };
 
   const removeSymptom = (symptom: string) => {
     setSymptoms(prev => prev.filter(s => s !== symptom));
   };
 
-  // ── Handle key events ──
+  // ── Select diagnosis ──
+  const selectDiagnosis = (value: string) => {
+    const resolved = resolveDiagnosis(value);
+    setDiagnosis(resolved);
+    setDiagnosisInput(resolved);
+    setShowDiagnosisSuggestions(false);
+    setDiagnosisHighlight(-1);
+    setInputError('');
+  };
+
+  // ── Handle symptom key events ──
   const handleSymptomKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && symptomInput.trim()) {
+    if (e.key === 'ArrowDown') {
       e.preventDefault();
-      if (filteredSuggestions.length > 0) {
-        addSymptom(filteredSuggestions[0]);
+      setSymptomHighlight(prev => Math.min(prev + 1, filteredSymptomSuggestions.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSymptomHighlight(prev => Math.max(prev - 1, -1));
+    } else if (e.key === 'Enter' && symptomInput.trim()) {
+      e.preventDefault();
+      if (symptomHighlight >= 0 && symptomHighlight < filteredSymptomSuggestions.length) {
+        addSymptom(filteredSymptomSuggestions[symptomHighlight]);
+      } else if (filteredSymptomSuggestions.length > 0) {
+        addSymptom(filteredSymptomSuggestions[0]);
       } else {
         addSymptom(symptomInput);
       }
-    }
-    if (e.key === 'Backspace' && !symptomInput && symptoms.length > 0) {
+    } else if (e.key === 'Backspace' && !symptomInput && symptoms.length > 0) {
       removeSymptom(symptoms[symptoms.length - 1]);
     }
   };
 
-  // ── Evaluate ──
-  const handleEvaluate = async () => {
+  // ── Handle diagnosis key events ──
+  const handleDiagnosisKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setDiagnosisHighlight(prev => Math.min(prev + 1, filteredDiagnosisSuggestions.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setDiagnosisHighlight(prev => Math.max(prev - 1, -1));
+    } else if (e.key === 'Enter' && diagnosisInput.trim()) {
+      e.preventDefault();
+      if (diagnosisHighlight >= 0 && diagnosisHighlight < filteredDiagnosisSuggestions.length) {
+        selectDiagnosis(filteredDiagnosisSuggestions[diagnosisHighlight]);
+      } else if (filteredDiagnosisSuggestions.length > 0) {
+        selectDiagnosis(filteredDiagnosisSuggestions[0]);
+      } else {
+        selectDiagnosis(diagnosisInput);
+      }
+    }
+  };
+
+  // ── Evaluate locally ──
+  const handleEvaluate = () => {
     if (symptoms.length === 0) {
       setInputError('Please enter at least one symptom');
       setShakeInput(true);
       setTimeout(() => setShakeInput(false), 500);
       return;
     }
-    if (!diagnosis.trim()) {
+    const diagToUse = diagnosis || diagnosisInput;
+    if (!diagToUse.trim()) {
       setInputError('Please enter a diagnosis');
       setShakeInput(true);
       setTimeout(() => setShakeInput(false), 500);
@@ -325,21 +218,22 @@ export default function SymptomEvaluator() {
     setIsEvaluating(true);
     setShowResult(false);
 
-    // Simulate processing delay
-    await new Promise(r => setTimeout(r, 1200));
-
-    const evaluation = evaluateCase(symptoms, diagnosis, rules);
-    setResult(evaluation);
-    setIsEvaluating(false);
-    setShowResult(true);
+    // Simulate brief processing time for UX
+    setTimeout(() => {
+      const evaluation = evaluate(symptoms, diagToUse, rules);
+      setResult(evaluation);
+      setShowResult(true);
+      setIsEvaluating(false);
+    }, 600);
   };
 
   // ── Re-evaluate on rules change ──
   const saveRules = () => {
     setRules({ ...editRules });
     setShowRulesEditor(false);
-    if (symptoms.length > 0 && diagnosis.trim()) {
-      const evaluation = evaluateCase(symptoms, diagnosis, editRules);
+    const diagToUse = diagnosis || diagnosisInput;
+    if (symptoms.length > 0 && diagToUse.trim()) {
+      const evaluation = evaluate(symptoms, diagToUse, editRules);
       setResult(evaluation);
       setShowResult(true);
     }
@@ -347,9 +241,9 @@ export default function SymptomEvaluator() {
 
   // ── Status badge config ──
   const statusConfig = {
-    accurate: { label: 'Accurate', icon: <CheckCircle2 size={14} />, className: 'bg-white text-primary border border-primary' },
-    partial: { label: 'Partial Match', icon: <AlertTriangle size={14} />, className: 'bg-white text-secondary border border-border' },
-    incorrect: { label: 'Incorrect', icon: <XCircle size={14} />, className: 'bg-surface text-secondary border border-border-light' },
+    accurate: { label: 'Accurate', icon: <CheckCircle2 size={14} />, className: 'bg-emerald-50 text-emerald-700 border border-emerald-200' },
+    partial: { label: 'Partial Match', icon: <AlertTriangle size={14} />, className: 'bg-amber-50 text-amber-700 border border-amber-200' },
+    incorrect: { label: 'Incorrect', icon: <XCircle size={14} />, className: 'bg-red-50 text-red-600 border border-red-200' },
   };
 
   return (
@@ -358,16 +252,57 @@ export default function SymptomEvaluator() {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-[18px] font-[700] text-primary tracking-tight">Symptom-Based Evaluation</h3>
-          <p className="text-[12px] text-secondary mt-0.5">Enter symptoms and diagnosis — receive a transparent score</p>
+          <p className="text-[12px] text-secondary mt-0.5">Enter symptoms and diagnosis — receive a transparent score from the AI engine</p>
         </div>
-        <button
-          onClick={() => { setEditRules({ ...rules }); setShowRulesEditor(true); }}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border text-[12px] font-semibold text-secondary hover:text-primary hover:bg-surface transition-all duration-200"
-        >
-          <Sliders size={13} />
-          Edit Scoring Rules
-        </button>
+        <div className="flex items-center gap-2">
+          <motion.button
+            whileHover={{ y: -1 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={loadNewCase}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-white text-[12px] font-semibold shadow-[0_2px_8px_rgba(0,0,0,0.08)] hover:shadow-[0_4px_16px_rgba(0,0,0,0.12)] transition-all duration-200"
+          >
+            <RefreshCw size={13} />
+            New Case
+          </motion.button>
+          <button
+            onClick={() => { setEditRules({ ...rules }); setShowRulesEditor(true); }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border text-[12px] font-semibold text-secondary hover:text-primary hover:bg-surface transition-all duration-200"
+          >
+            <Sliders size={13} />
+            Edit Scoring Rules
+          </button>
+        </div>
       </div>
+
+      {/* ── Active Case Banner ── */}
+      <AnimatePresence>
+        {currentCase && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="rounded-2xl border border-primary/20 bg-primary/[0.03] p-5"
+          >
+            <div className="flex items-center gap-2 mb-3">
+              <ClipboardList size={15} className="text-primary" />
+              <span className="text-[12px] font-bold tracking-[0.1em] uppercase text-primary">Active Case — Patient Symptoms</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {currentCase.symptoms.map((s, i) => (
+                <span
+                  key={i}
+                  className="px-3 py-1.5 rounded-lg bg-white border border-border-light text-[12px] font-medium text-primary capitalize shadow-sm"
+                >
+                  {s}
+                </span>
+              ))}
+            </div>
+            <p className="text-[11px] text-secondary mt-3">
+              Review the symptoms above and enter your diagnosis below.
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ── Main Grid ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -395,7 +330,7 @@ export default function SymptomEvaluator() {
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.85 }}
                       transition={{ duration: 0.2 }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border-light text-[12px] font-medium text-primary"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-border-light text-[12px] font-medium text-primary capitalize"
                     >
                       {s}
                       <button
@@ -412,39 +347,46 @@ export default function SymptomEvaluator() {
 
             {/* Input */}
             <div className="relative">
-              <input
-                ref={inputRef}
-                type="text"
-                value={symptomInput}
-                onChange={(e) => {
-                  setSymptomInput(e.target.value);
-                  setShowSuggestions(e.target.value.length > 0);
-                  setInputError('');
-                }}
-                onKeyDown={handleSymptomKeyDown}
-                onFocus={() => symptomInput && setShowSuggestions(true)}
-                onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                placeholder="Type a symptom (e.g., fever, cough, fatigue)"
-                className="w-full px-4 py-3 rounded-xl bg-surface border border-border-light text-[13px] font-medium text-primary placeholder:text-secondary/50 focus:outline-none focus:border-primary/30 focus:ring-1 focus:ring-primary/10 transition-all"
-                disabled={isEvaluating}
-              />
+              <div className="flex items-center gap-2">
+                <Search size={14} className="text-secondary/40 shrink-0" />
+                <input
+                  ref={symptomInputRef}
+                  type="text"
+                  value={symptomInput}
+                  onChange={(e) => {
+                    setSymptomInput(e.target.value);
+                    setShowSymptomSuggestions(e.target.value.length > 0);
+                    setSymptomHighlight(-1);
+                    setInputError('');
+                  }}
+                  onKeyDown={handleSymptomKeyDown}
+                  onFocus={() => symptomInput && setShowSymptomSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowSymptomSuggestions(false), 200)}
+                  placeholder="Type symptoms like fever, cough, nausea"
+                  className="w-full px-3 py-3 rounded-xl bg-surface border border-border-light text-[13px] font-medium text-primary placeholder:text-secondary/50 focus:outline-none focus:border-primary/30 focus:ring-1 focus:ring-primary/10 transition-all"
+                  disabled={isEvaluating}
+                />
+              </div>
 
               {/* Suggestions dropdown */}
               <AnimatePresence>
-                {showSuggestions && filteredSuggestions.length > 0 && (
+                {showSymptomSuggestions && filteredSymptomSuggestions.length > 0 && (
                   <motion.div
                     initial={{ opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute top-full left-0 right-0 mt-1 bg-white border border-border rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.06)] overflow-hidden z-20"
+                    className="absolute top-full left-0 right-0 mt-1 bg-white border border-border rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.08)] overflow-hidden z-20"
                   >
-                    {filteredSuggestions.map((s) => (
+                    {filteredSymptomSuggestions.map((s, i) => (
                       <button
                         key={s}
                         onMouseDown={() => addSymptom(s)}
-                        className="w-full text-left px-4 py-2.5 text-[13px] text-primary hover:bg-surface transition-colors capitalize"
+                        className={`w-full text-left px-4 py-2.5 text-[13px] text-primary transition-colors capitalize flex items-center gap-2 ${
+                          i === symptomHighlight ? 'bg-primary/5 font-medium' : 'hover:bg-surface'
+                        }`}
                       >
+                        <Plus size={12} className="text-secondary/40" />
                         {s}
                       </button>
                     ))}
@@ -452,6 +394,10 @@ export default function SymptomEvaluator() {
                 )}
               </AnimatePresence>
             </div>
+
+            <p className="text-[11px] text-secondary/60 mt-2">
+              {symptoms.length} symptom{symptoms.length !== 1 ? 's' : ''} selected · Press Enter to add · Backspace to remove last
+            </p>
           </div>
 
           {/* Diagnosis Input */}
@@ -459,17 +405,70 @@ export default function SymptomEvaluator() {
             <label className="block text-[11px] uppercase tracking-[0.15em] font-semibold text-secondary mb-3">
               Diagnosis
             </label>
-            <input
-              type="text"
-              value={diagnosis}
-              onChange={(e) => {
-                setDiagnosis(e.target.value);
-                setInputError('');
-              }}
-              placeholder="Enter your diagnosis (e.g., Influenza)"
-              className="w-full px-4 py-3 rounded-xl bg-surface border border-border-light text-[13px] font-medium text-primary placeholder:text-secondary/50 focus:outline-none focus:border-primary/30 focus:ring-1 focus:ring-primary/10 transition-all"
-              disabled={isEvaluating}
-            />
+            <div className="relative">
+              <div className="flex items-center gap-2">
+                <Stethoscope size={14} className="text-secondary/40 shrink-0" />
+                <input
+                  ref={diagnosisInputRef}
+                  type="text"
+                  value={diagnosisInput}
+                  onChange={(e) => {
+                    setDiagnosisInput(e.target.value);
+                    setDiagnosis('');
+                    setShowDiagnosisSuggestions(e.target.value.length > 0);
+                    setDiagnosisHighlight(-1);
+                    setInputError('');
+                  }}
+                  onKeyDown={handleDiagnosisKeyDown}
+                  onFocus={() => diagnosisInput && setShowDiagnosisSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowDiagnosisSuggestions(false), 200)}
+                  placeholder="Type diagnosis like migraine, flu, covid"
+                  className="w-full px-3 py-3 rounded-xl bg-surface border border-border-light text-[13px] font-medium text-primary placeholder:text-secondary/50 focus:outline-none focus:border-primary/30 focus:ring-1 focus:ring-primary/10 transition-all"
+                  disabled={isEvaluating}
+                />
+              </div>
+
+              {/* Diagnosis suggestions dropdown */}
+              <AnimatePresence>
+                {showDiagnosisSuggestions && filteredDiagnosisSuggestions.length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute top-full left-0 right-0 mt-1 bg-white border border-border rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.08)] overflow-hidden z-20"
+                  >
+                    {filteredDiagnosisSuggestions.map((d, i) => {
+                      const resolved = resolveDiagnosis(d);
+                      const isAlias = resolved !== d;
+                      return (
+                        <button
+                          key={d}
+                          onMouseDown={() => selectDiagnosis(d)}
+                          className={`w-full text-left px-4 py-2.5 text-[13px] transition-colors capitalize flex items-center justify-between ${
+                            i === diagnosisHighlight ? 'bg-primary/5 font-medium text-primary' : 'text-primary hover:bg-surface'
+                          }`}
+                        >
+                          <span>{d}</span>
+                          {isAlias && (
+                            <span className="text-[10px] text-secondary/60 font-normal">
+                              → {resolved}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {diagnosis && diagnosis !== diagnosisInput && (
+              <p className="text-[11px] text-primary/60 mt-2 flex items-center gap-1">
+                <CheckCircle2 size={10} />
+                Resolved to: <span className="font-semibold capitalize">{diagnosis}</span>
+              </p>
+            )}
           </div>
 
           {/* Error message */}
@@ -479,7 +478,7 @@ export default function SymptomEvaluator() {
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                className="text-[12px] text-secondary px-1"
+                className="text-[12px] text-red-500 px-1"
               >
                 {inputError}
               </motion.p>
@@ -545,7 +544,9 @@ export default function SymptomEvaluator() {
                 </div>
                 <h4 className="text-[15px] font-semibold text-primary mb-1.5">Awaiting Evaluation</h4>
                 <p className="text-[13px] text-secondary max-w-[260px]">
-                  Enter symptoms and a diagnosis, then click evaluate to receive a transparent score.
+                  {currentCase
+                    ? 'Review the patient symptoms and enter your diagnosis, then click evaluate.'
+                    : 'Click "New Case" to load a patient, or enter symptoms manually and evaluate.'}
                 </p>
               </motion.div>
             ) : isEvaluating ? (
@@ -608,8 +609,8 @@ export default function SymptomEvaluator() {
                       >
                         <div className="flex items-start gap-2.5">
                           <div className={`mt-0.5 w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${
-                            reason.type === 'positive' ? 'bg-surface text-primary border border-border-light' :
-                            reason.type === 'negative' ? 'bg-surface text-secondary border border-border-light' :
+                            reason.type === 'positive' ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' :
+                            reason.type === 'negative' ? 'bg-red-50 text-red-500 border border-red-200' :
                             'bg-surface text-secondary border border-border-light'
                           }`}>
                             {reason.type === 'positive' ? <CheckCircle2 size={11} /> :
@@ -619,8 +620,8 @@ export default function SymptomEvaluator() {
                           <span className="text-[13px] text-primary leading-snug">{reason.text}</span>
                         </div>
                         <span className={`text-[13px] font-[600] shrink-0 ${
-                          reason.type === 'positive' ? 'text-primary' :
-                          reason.type === 'negative' ? 'text-secondary' :
+                          reason.type === 'positive' ? 'text-emerald-600' :
+                          reason.type === 'negative' ? 'text-red-500' :
                           'text-secondary'
                         }`}>
                           {reason.value}
@@ -645,7 +646,7 @@ export default function SymptomEvaluator() {
                         className="flex items-center justify-between group"
                       >
                         <div className="flex items-center gap-2">
-                          <span className="text-secondary w-4 text-center">
+                          <span className={`w-4 text-center ${item.value >= 0 ? 'text-emerald-500' : 'text-red-400'}`}>
                             {item.value >= 0 ? '+' : '−'}
                           </span>
                           <span className="text-primary">{item.label}</span>
@@ -655,7 +656,7 @@ export default function SymptomEvaluator() {
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           transition={{ delay: 1.0 + i * 0.15 }}
-                          className="font-semibold text-primary"
+                          className={`font-semibold ${item.value >= 0 ? 'text-emerald-600' : 'text-red-500'}`}
                         >
                           {item.value >= 0 ? '+' : ''}{item.value}
                         </motion.span>
@@ -668,7 +669,7 @@ export default function SymptomEvaluator() {
                     >
                       <div className="h-px bg-border my-2" />
                       <div className="flex items-center justify-between">
-                        <span className="text-primary font-bold">Final Score</span>
+                        <span className="text-primary font-bold">Final Score (capped 0–100)</span>
                         <span className="px-3 py-1 bg-primary text-white rounded-lg font-[700]">
                           {result.score}
                         </span>
@@ -723,7 +724,7 @@ export default function SymptomEvaluator() {
                           {result.matchedSymptoms.map(s => (
                             <span
                               key={s}
-                              className="px-2.5 py-1 rounded-md bg-surface border border-border-light text-[11px] font-medium text-primary capitalize"
+                              className="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-700 capitalize"
                             >
                               {s}
                             </span>
@@ -743,7 +744,7 @@ export default function SymptomEvaluator() {
                           {result.missingSymptoms.map(s => (
                             <span
                               key={s}
-                              className="px-2.5 py-1 rounded-md bg-surface border border-border-light text-[11px] font-medium text-secondary/60 capitalize"
+                              className="px-2.5 py-1 rounded-md bg-red-50 border border-red-200 text-[11px] font-medium text-red-500 capitalize"
                             >
                               {s}
                             </span>
@@ -766,7 +767,11 @@ export default function SymptomEvaluator() {
                               initial={{ width: 0 }}
                               animate={{ width: `${result.confidence}%` }}
                               transition={{ delay: 0.5, duration: 0.8 }}
-                              className="h-full bg-primary rounded-full"
+                              className={`h-full rounded-full ${
+                                result.confidence >= 70 ? 'bg-emerald-500' :
+                                result.confidence >= 40 ? 'bg-amber-500' :
+                                'bg-red-400'
+                              }`}
                             />
                           </div>
                         </div>
@@ -778,7 +783,7 @@ export default function SymptomEvaluator() {
                           Suggested Diagnosis
                         </div>
                         <div className="px-4 py-3 bg-surface rounded-xl border border-border-light">
-                          <div className="text-[14px] font-[600] text-primary">{result.suggestedDiagnosis}</div>
+                          <div className="text-[14px] font-[600] text-primary capitalize">{result.suggestedDiagnosis}</div>
                           <div className="text-[11px] text-secondary mt-0.5">
                             Based on symptom analysis
                           </div>

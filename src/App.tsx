@@ -952,6 +952,169 @@ const FloatingPoints = ({ floats }: { floats: FloatingPoint[] }) => (
   </AnimatePresence>
 );
 
+// ─── Leaderboard Tab ────────────────────────────────────────────
+const LEADERBOARD_DATA = [
+  { rank: 1, name: 'Sameer', score: 92, attempts: 14, streak: 5, badge: '🥇' },
+  { rank: 2, name: 'Dr. Priya', score: 88, attempts: 11, streak: 4, badge: '🥈' },
+  { rank: 3, name: 'Arjun K.', score: 85, attempts: 18, streak: 3, badge: '🥉' },
+  { rank: 4, name: 'Maya S.', score: 79, attempts: 9, streak: 2, badge: '' },
+  { rank: 5, name: 'Rohan P.', score: 74, attempts: 12, streak: 1, badge: '' },
+  { rank: 6, name: 'Ananya R.', score: 71, attempts: 7, streak: 3, badge: '' },
+  { rank: 7, name: 'Vikram D.', score: 68, attempts: 15, streak: 0, badge: '' },
+  { rank: 8, name: 'Neha M.', score: 65, attempts: 10, streak: 1, badge: '' },
+  { rank: 9, name: 'Karthik L.', score: 60, attempts: 8, streak: 0, badge: '' },
+  { rank: 10, name: 'Divya T.', score: 55, attempts: 6, streak: 0, badge: '' },
+];
+
+const LeaderboardTab = () => {
+  const maxScore = LEADERBOARD_DATA[0].score;
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-[18px] font-[700] text-primary tracking-tight">Leaderboard</h3>
+          <p className="text-[12px] text-secondary mt-0.5">Top diagnostic scorers — updated in real time</p>
+        </div>
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface border border-border-light text-[11px] font-semibold text-secondary">
+          <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+          Live Rankings
+        </div>
+      </div>
+
+      {/* Top 3 Podium */}
+      <div className="grid grid-cols-3 gap-4">
+        {LEADERBOARD_DATA.slice(0, 3).map((user, i) => (
+          <motion.div
+            key={user.rank}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * 0.1, duration: 0.4 }}
+            whileHover={{ y: -4, boxShadow: '0 12px 40px rgba(0,0,0,0.06)' }}
+            className={`rounded-2xl border bg-white p-6 text-center transition-all duration-300 ${
+              i === 0 ? 'border-primary shadow-[0_4px_20px_rgba(0,0,0,0.06)]' : 'border-border'
+            }`}
+          >
+            <div className="text-[28px] mb-2">{user.badge}</div>
+            <div className={`w-12 h-12 rounded-full mx-auto mb-3 flex items-center justify-center text-[18px] font-[800] ${
+              i === 0 ? 'bg-primary text-white' : 'bg-surface border border-border text-primary'
+            }`}>
+              {user.name.charAt(0)}
+            </div>
+            <div className="text-[14px] font-[700] text-primary">{user.name}</div>
+            <div className="text-[28px] font-[800] text-primary tracking-[-0.03em] mt-1">{user.score}</div>
+            <div className="text-[11px] text-secondary">{user.attempts} evaluations</div>
+            {user.streak > 0 && (
+              <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface border border-border-light text-[10px] font-semibold text-primary">
+                <Flame size={10} className="text-primary fill-primary" />
+                {user.streak} streak
+              </div>
+            )}
+          </motion.div>
+        ))}
+      </div>
+
+      {/* Full Rankings Table */}
+      <div className="rounded-2xl border border-border bg-white overflow-hidden">
+        <div className="grid grid-cols-[auto,1fr,1fr,auto,auto] gap-4 px-6 py-3.5 bg-surface border-b border-border-light text-[11px] uppercase tracking-wider font-semibold text-secondary">
+          <span className="w-10 text-center">Rank</span>
+          <span>Player</span>
+          <span>Score</span>
+          <span className="text-right w-24">Evaluations</span>
+          <span className="text-right w-16">Streak</span>
+        </div>
+
+        <div className="divide-y divide-border-light">
+          {LEADERBOARD_DATA.map((user, i) => (
+            <motion.div
+              key={user.rank}
+              initial={{ opacity: 0, x: -12 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.2 + i * 0.05 }}
+              className={`grid grid-cols-[auto,1fr,1fr,auto,auto] gap-4 px-6 py-4 items-center hover:bg-surface/50 transition-colors ${
+                user.name === 'Sameer' ? 'bg-primary/[0.02]' : ''
+              }`}
+            >
+              <span className={`w-10 text-center text-[13px] font-[700] ${
+                user.rank <= 3 ? 'text-primary' : 'text-secondary'
+              }`}>
+                {user.badge || `#${user.rank}`}
+              </span>
+              <div className="flex items-center gap-3">
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-[700] shrink-0 ${
+                  user.name === 'Sameer'
+                    ? 'bg-primary text-white'
+                    : 'bg-surface border border-border-light text-primary'
+                }`}>
+                  {user.name.charAt(0)}
+                </div>
+                <div>
+                  <span className="text-[13px] font-medium text-primary">{user.name}</span>
+                  {user.name === 'Sameer' && (
+                    <span className="ml-2 text-[10px] font-semibold text-primary/60 uppercase tracking-wider">You</span>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-[14px] font-[700] text-primary w-8">{user.score}</span>
+                <div className="flex-1 h-2 bg-surface rounded-full overflow-hidden">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${(user.score / maxScore) * 100}%` }}
+                    transition={{ delay: 0.4 + i * 0.05, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                    className={`h-full rounded-full ${
+                      user.rank === 1 ? 'bg-primary' : user.rank <= 3 ? 'bg-primary/60' : 'bg-primary/30'
+                    }`}
+                  />
+                </div>
+              </div>
+              <span className="text-right w-24 text-[13px] text-secondary font-medium">{user.attempts}</span>
+              <span className="text-right w-16">
+                {user.streak > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-primary">
+                    <Flame size={11} className="text-primary fill-primary" />
+                    {user.streak}
+                  </span>
+                ) : (
+                  <span className="text-[12px] text-secondary">—</span>
+                )}
+              </span>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+
+      {/* Your Stats Card */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.6 }}
+        className="rounded-2xl border border-primary/20 bg-primary/[0.02] p-6"
+      >
+        <div className="flex items-center gap-2 mb-4">
+          <Trophy size={15} className="text-primary" />
+          <span className="text-[12px] font-bold tracking-[0.1em] uppercase text-primary">Your Performance</span>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[
+            { label: 'Best Score', value: '92', sub: 'out of 100' },
+            { label: 'Avg Score', value: '78', sub: 'across sessions' },
+            { label: 'Total Cases', value: '14', sub: 'evaluated' },
+            { label: 'Accuracy', value: '71%', sub: 'correct diagnoses' },
+          ].map((stat, i) => (
+            <div key={i} className="text-center p-4 rounded-xl bg-white border border-border-light">
+              <div className="text-[24px] font-[800] text-primary leading-none">{stat.value}</div>
+              <div className="text-[11px] font-semibold text-primary mt-1">{stat.label}</div>
+              <div className="text-[10px] text-secondary mt-0.5">{stat.sub}</div>
+            </div>
+          ))}
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
 // ─── Dashboard Component (Premium Rebuild) ──────────────────────
 
 const Dashboard = () => {
@@ -1482,6 +1645,8 @@ const Dashboard = () => {
         );
       case "Evaluator":
         return <SymptomEvaluator />;
+      case "Leaderboard":
+        return <LeaderboardTab />;
       default:
         return (
           <div className="flex flex-col items-center justify-center py-20 text-center">

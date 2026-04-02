@@ -1,0 +1,48 @@
+﻿======================================================================
+  SEPSIS DATASET VALIDATOR -- sepsis_cases.json
+======================================================================
+
+[1] FILE LOADING
+
+[2] TOP-LEVEL SCHEMA
+
+[3] HOURLY VITALS ΓÇö SCHEMA & RANGES
+
+[4] SOFA SCORE LOGIC CROSS-CHECK
+
+[5] CLINICAL CONSISTENCY
+
+[6] DATASET-LEVEL STATISTICS
+  Diagnosis distribution  : {'sepsis': 6, 'septic_shock': 2, 'no_sepsis': 2}
+  Treatment distribution  : {'iv_antibiotics_and_fluids': 6, 'vasopressors': 2, 'monitoring': 2}
+  Gender distribution     : {'M': 3, 'F': 7}
+  Age range               : 45ΓÇô89 yrs  (mean=80.2)
+  Mean data completeness  : 0.997
+  SOFA range              : 0.0ΓÇô6.0  (mean=1.48)
+  Lactate readings        : 6 non-null  (range 1.0ΓÇô9.7)
+  WBC readings            : 7 non-null
+
+[7] HOURLY CONTINUITY (hours 0ΓÇô11 in order)
+
+----------------------------------------------------------------------
+  TEST SUMMARY
+----------------------------------------------------------------------
+
+  WARNINGS:
+    [WARN]  MIMIC_PT_009/h0: data_completeness  ->  Partial: 0.83
+    [WARN]  MIMIC_PT_009/h0: Temp_C  ->  null (core vital missing)
+    [WARN]  MIMIC_PT_010/h0: data_completeness  ->  Partial: 0.83
+    [WARN]  MIMIC_PT_010/h0: Temp_C  ->  null (core vital missing)
+    [WARN]  MIMIC_PT_009: escalation  ->  Expected rapid_response, got None
+    [WARN]  MIMIC_PT_009: max SOFA=1.0  ->  Expected ΓëÑ2 for sepsis
+    [WARN]  MIMIC_PT_010: escalation  ->  Expected rapid_response, got None
+    [WARN]  MIMIC_PT_010: max SOFA=1.0  ->  Expected ΓëÑ2 for sepsis
+
+  Total checks : 1551
+  [PASS] Passed   : 1543
+  [FAIL] Failed   : 0
+  [WARN] Warnings : 8
+----------------------------------------------------------------------
+  *** ALL CRITICAL CHECKS PASSED ***
+----------------------------------------------------------------------
+
