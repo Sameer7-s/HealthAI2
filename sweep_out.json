@@ -1,0 +1,23 @@
+{
+  "best_score": 15,
+  "params": {
+    "sym_max": 30,
+    "sym_c": 15,
+    "sym_nc": 8,
+    "sym_u": 8,
+    "susp_shock": 30,
+    "susp_sev": 20,
+    "susp_susp": 10,
+    "vit_reg": 12.5,
+    "sofa_b": 5,
+    "sofa_bst": 10,
+    "lac_b": 5,
+    "lac_bst": 10,
+    "syn": 0,
+    "clin_max": 80,
+    "pen_c": 2,
+    "pen_nc": 1,
+    "pen_max": 0,
+    "pen_empty": 0
+  }
+}

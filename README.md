@@ -1,20 +1,19 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# OpenEnv Healthcare Decision Simulation
 
-# Run and deploy your AI Studio app
+This project serves as a fully compliant **OpenEnv** simulation specifically formatted for healthcare decision agents. It trains and tests diagnostic inference logic against various symptomatic and overlapping tasks (from easy flu deductions to ambiguous, multiple-disease conditions).
 
-This contains everything you need to run your app locally.
+## Structure
+- `dataset/patients_clean.json`: Synthetic dataset of normalized symptoms handling varying diagnostic cases.
+- `server/models.py`: Rigid Pydantic classes verifying IO and action spacing constraints.
+- `server/tasks.py`: Task definitions categorizing difficulty boundaries (`Easy`, `Medium`, `Hard`).
+- `server/grader.py`: Evaluator administering scalar rewards scaled `0.0` -> `1.0`.
+- `server/env.py`: The `HealthEnv` class yielding identical RL step mechanics (`reset`, `step`, `state`).
+- `server/baseline.py`: A native baseline heuristic algorithm to test loop mechanics.
+- `openenv.yaml`: Declarative architecture standards file.
 
-View your app in AI Studio: https://ai.studio/apps/55bfbe30-a579-4777-9caa-f6d4f1cb7942
+## Execution
+To immediately test the environment using the naive embedded agent, simply run:
 
-## Run Locally
-
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+```bash
+python server/baseline.py
+```

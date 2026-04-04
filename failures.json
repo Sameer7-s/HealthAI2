@@ -1,0 +1,100 @@
+[
+  {
+    "id": "6",
+    "expected": "Weak",
+    "actual": "Low",
+    "score": 16,
+    "details": "Pen=2 | S:8 V:10 L:0 SOFA:0"
+  },
+  {
+    "id": "8",
+    "expected": "Weak",
+    "actual": "Low",
+    "score": 16,
+    "details": "Pen=2 | S:6 V:12 L:0 SOFA:0"
+  },
+  {
+    "id": "18",
+    "expected": "Moderate",
+    "actual": "Weak",
+    "score": 40,
+    "details": "Pen=2 | S:10 V:17 L:5 SOFA:10"
+  },
+  {
+    "id": "27",
+    "expected": "Strong",
+    "actual": "Moderate",
+    "score": 61,
+    "details": "Pen=2 | S:16 V:27 L:10 SOFA:10"
+  },
+  {
+    "id": "28",
+    "expected": "Strong",
+    "actual": "Moderate",
+    "score": 67,
+    "details": "Pen=0 | S:20 V:27 L:10 SOFA:10"
+  },
+  {
+    "id": "29",
+    "expected": "Strong",
+    "actual": "Moderate",
+    "score": 58,
+    "details": "Pen=0 | S:16 V:22 L:10 SOFA:10"
+  },
+  {
+    "id": "41",
+    "expected": "Critical",
+    "actual": "Strong",
+    "score": 84,
+    "details": "Pen=0 | S:24 V:30 L:15 SOFA:15"
+  },
+  {
+    "id": "42",
+    "expected": "Critical",
+    "actual": "Strong",
+    "score": 80,
+    "details": "Pen=0 | S:20 V:30 L:15 SOFA:15"
+  },
+  {
+    "id": "43",
+    "expected": "Critical",
+    "actual": "Strong",
+    "score": 76,
+    "details": "Pen=2 | S:18 V:30 L:15 SOFA:15"
+  },
+  {
+    "id": "44",
+    "expected": "Critical",
+    "actual": "Strong",
+    "score": 80,
+    "details": "Pen=0 | S:20 V:30 L:15 SOFA:15"
+  },
+  {
+    "id": "45",
+    "expected": "Critical",
+    "actual": "Strong",
+    "score": 84,
+    "details": "Pen=0 | S:24 V:30 L:15 SOFA:15"
+  },
+  {
+    "id": "46",
+    "expected": "Critical",
+    "actual": "Strong",
+    "score": 85,
+    "details": "Pen=0 | S:25 V:30 L:15 SOFA:15"
+  },
+  {
+    "id": "E7",
+    "expected": "Strong",
+    "actual": "Moderate",
+    "score": 69,
+    "details": "Pen=2 | S:16 V:30 L:10 SOFA:15"
+  },
+  {
+    "id": "E8",
+    "expected": "Weak",
+    "actual": "Low",
+    "score": 20,
+    "details": "Pen=2 | S:4 V:18 L:0 SOFA:0"
+  }
+]
