@@ -3,7 +3,7 @@ import {
   Plus, Minus, CheckCircle2, AlertTriangle, XCircle, ChevronDown, X,
   Search, Loader2, Brain, RefreshCw, Play, Square, RotateCcw, Activity,
   Shield, Database, Info, Thermometer, Heart, Wind, Droplets, Zap, ArrowRight,
-  Eye,
+  Eye, ListChecks,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -15,10 +15,12 @@ import {
   evaluateSepsis,
   validateClinicalField,
   fetchScoringConfig,
+  validate100SpecCases,
   type SepsisEvaluationResult,
   type ClinicalEvidence,
   type ClinicalValidationErrors,
   type ScoringConfig,
+  type Validate100SpecResponse,
 } from './caseLibrary';
 
 // ─── Agent Status ────────────────────────────────────────────────
@@ -102,6 +104,24 @@ export default function SymptomEvaluator() {
   const [isValidating, setIsValidating]   = useState(false);
   const [valDone, setValDone]             = useState(false);
   const [demoLocked, setDemoLocked]       = useState(false);
+
+  const [specRun, setSpecRun]             = useState<Validate100SpecResponse | null>(null);
+  const [specRunLoading, setSpecRunLoading] = useState(false);
+  const [specRunError, setSpecRunError]   = useState<string | null>(null);
+
+  const handleQuick100Spec = async () => {
+    setSpecRunLoading(true);
+    setSpecRunError(null);
+    setSpecRun(null);
+    try {
+      const r = await validate100SpecCases();
+      setSpecRun(r);
+    } catch (e) {
+      setSpecRunError(e instanceof Error ? e.message : 'Request failed');
+    } finally {
+      setSpecRunLoading(false);
+    }
+  };
 
   useEffect(() => {
     fetchScoringConfig()
@@ -274,8 +294,54 @@ export default function SymptomEvaluator() {
 
           {/* 2A. Sepsis Indicators */}
           <div className="rounded-2xl border border-border bg-white p-6">
-            <label className="block text-[11px] uppercase tracking-[0.15em] font-semibold text-secondary mb-1">Sepsis Indicators</label>
+            <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
+              <label className="block text-[11px] uppercase tracking-[0.15em] font-semibold text-secondary">Sepsis Indicators</label>
+              <button
+                type="button"
+                onClick={handleQuick100Spec}
+                disabled={specRunLoading}
+                className="inline-flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-lg border border-border-light bg-surface hover:bg-primary/5 hover:border-primary/25 text-[11px] font-semibold text-primary disabled:opacity-50 transition-colors"
+                title="Runs all 100 locked spec cases via the API (requires backend on port 8000)"
+              >
+                {specRunLoading ? <Loader2 size={12} className="animate-spin" /> : <ListChecks size={12} />}
+                Quick run (100)
+              </button>
+            </div>
             <p className="text-[11px] text-secondary/60 mb-3">Enter symptoms (e.g., fever, confusion, hypotension). Abbreviations like "AMS", "low BP" are auto-resolved by the backend.</p>
+            {specRun && (
+              <div
+                className={`text-[11px] mb-3 px-3 py-2 rounded-xl border ${
+                  specRun.ok
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-red-50 border-red-200 text-red-900'
+                }`}
+              >
+                {specRun.ok ? (
+                  <span className="font-medium">All {specRun.total} spec cases passed.</span>
+                ) : (
+                  <span>
+                    <span className="font-medium">{specRun.failed} failed</span>, {specRun.passed} passed (of {specRun.total}).
+                  </span>
+                )}
+                {!specRun.ok && specRun.failures.length > 0 && (
+                  <ul className="mt-1.5 list-disc pl-4 space-y-0.5 opacity-90">
+                    {specRun.failures.slice(0, 8).map((f) => (
+                      <li key={f.caseId}>
+                        Case {f.caseId}: expected &quot;{f.expected}&quot;, got &quot;{f.got}&quot; (score {f.score})
+                      </li>
+                    ))}
+                    {specRun.failures.length > 8 && (
+                      <li>…and {specRun.failures.length - 8} more</li>
+                    )}
+                  </ul>
+                )}
+              </div>
+            )}
+            {specRunError && (
+              <div className="text-[11px] mb-3 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-900">
+                {specRunError}
+              </div>
+            )}
 
             {/* Tags */}
             {indicators.length > 0 && (

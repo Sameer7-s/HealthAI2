@@ -230,6 +230,21 @@ export async function fetchScoringConfig(): Promise<ScoringConfig> {
   return resp.json();
 }
 
+// ─── 100-case spec validation (same payloads as pytest) ─────────
+export interface Validate100SpecResponse {
+  ok: boolean;
+  total: number;
+  passed: number;
+  failed: number;
+  failures: { caseId: number; expected: string; got: string; score: number }[];
+}
+
+export async function validate100SpecCases(): Promise<Validate100SpecResponse> {
+  const resp = await fetch('/api/validate-100-spec');
+  if (!resp.ok) throw new Error('Validate 100 spec request failed (is the API running on :8000?)');
+  return resp.json();
+}
+
 // ─── Dataset Validation Results (from sepsis_cases.json) ─────────
 export interface DatasetValidationCase {
   id: string;

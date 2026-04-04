@@ -103,6 +103,14 @@ class TestSynonymMapping:
         canonical, _ = canonicalize_symptoms(["fast heart rate"])
         assert "tachycardia" in canonical
 
+    def test_confused_maps_to_altered_mental_status(self):
+        canonical, _ = canonicalize_symptoms(["confused"])
+        assert "altered mental status" in canonical
+
+    def test_fast_breathing_maps_to_tachypnea(self):
+        canonical, _ = canonicalize_symptoms(["fast breathing"])
+        assert "tachypnea" in canonical
+
 
 # ═══════════════════════════════════════════════════════════════════
 # 4. DEDUPLICATION TESTS
@@ -186,6 +194,16 @@ class TestThresholdEdgeCases:
         """Lactate=2.0 → 10 pts."""
         score, _ = score_lactate(2.0)
         assert score == 10
+
+    def test_lactate_3_scores_12(self):
+        """Lactate in 3.0–3.9 → 12 pts."""
+        score, _ = score_lactate(3.2)
+        assert score == 12
+
+    def test_sofa_6_scores_20(self):
+        """SOFA 6–7 → 20 pts (same band)."""
+        score, _ = score_sofa(6)
+        assert score == 20
 
     def test_sofa_8_scores_20(self):
         """SOFA=8 → 20 pts (max tier)."""
@@ -278,8 +296,12 @@ class TestClassificationBands:
         c = classify_score(20)
         assert c["label"] == "Not Suspected"
 
-    def test_score_21_is_suspected(self):
+    def test_score_21_is_not_suspected(self):
         c = classify_score(21)
+        assert c["label"] == "Not Suspected"
+
+    def test_score_23_is_suspected(self):
+        c = classify_score(23)
         assert c["label"] == "Suspected Sepsis"
 
     def test_score_45_is_suspected(self):
@@ -290,12 +312,12 @@ class TestClassificationBands:
         c = classify_score(46)
         assert c["label"] == "Moderate/Early Sepsis"
 
-    def test_score_70_is_moderate(self):
-        c = classify_score(70)
+    def test_score_69_is_moderate(self):
+        c = classify_score(69)
         assert c["label"] == "Moderate/Early Sepsis"
 
-    def test_score_71_is_severe(self):
-        c = classify_score(71)
+    def test_score_70_is_severe(self):
+        c = classify_score(70)
         assert c["label"] == "Severe Sepsis"
 
     def test_score_85_is_severe(self):

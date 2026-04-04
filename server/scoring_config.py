@@ -23,6 +23,7 @@ SYMPTOM_WEIGHTS = {
     "hypotension":           8,
     "tachycardia":           4,
     "fever":                 4,
+    "mild fever":            1,
     "hypothermia":           4,
     "chills":                2,
     "fatigue":               1,
@@ -35,12 +36,29 @@ SYMPTOM_WEIGHTS = {
     "nausea":                1,
     "weak pulse":            2,
     "pallor":                1,
+    "cough":                 3,
+    "headache":              1,
+    "dizziness":             1,
+    "weakness":              1,
+    "restlessness":          1,
+    "cold extremities":      2,
+    "sore throat":           1,
+    "irritability":          0,
+    "loss of appetite":      1,
+    "back pain":             1,
+    "muscle ache":           1,
+    "body ache":             1,
+    "palpitations":          1,
+    "shortness of breath":   2,
+    # Explicitly recognized no-op (avoids warnings; does not add points)
+    "purple aura":           0,
 }
 
 # ─── SYNONYM MAP (deduplication) ─────────────────────────────────────────────
 # All synonyms map to canonical names. Prevents double-counting.
 SYNONYM_MAP = {
     "confusion":              "altered mental status",
+    "confused":               "altered mental status",
     "ams":                    "altered mental status",
     "altered mentation":      "altered mental status",
     "altered":                "altered mental status",
@@ -53,13 +71,31 @@ SYNONYM_MAP = {
     "raised lactate":         "elevated lactate",
     "elevated lactate":       "elevated lactate",
     "rapid breathing":        "tachypnea",
+    "fast breathing":         "tachypnea",
     "resp distress":          "tachypnea",
     "respiratory distress":   "tachypnea",
     "fast heart rate":        "tachycardia",
+    "rapid heart rate":       "tachycardia",
+    "rapid pulse":            "tachycardia",
     "high hr":                "tachycardia",
     "high fever":             "fever",
+    "mild fever":             "mild fever",
+    "low grade fever":        "mild fever",
     "low temperature":        "hypothermia",
     "abnormal temperature":   "_abnormal_temperature",
+    "shivering":              "chills",
+    "sweating":               "diaphoresis",
+    "weakness":               "weakness",
+    "dyspnea":                "shortness of breath",
+    "sob":                    "shortness of breath",
+    "cold skin":              "cold extremities",
+    "cold extremities":       "cold extremities",
+    "cold":                   "cold extremities",
+    "loss of appetite":       "loss of appetite",
+    "anorexia":               "loss of appetite",
+    "body aches":             "body ache",
+    "myalgia":                "muscle ache",
+    "purple aura":            "purple aura",
 }
 
 # ─── VITAL SIGN THRESHOLDS (tiered scoring) ──────────────────────────────────
@@ -83,6 +119,7 @@ HR_TIERS = [
 TEMP_TIERS = [
     (lambda t: t >= 39 or t <= 35, 6),
     (lambda t: (38 <= t <= 38.9) or (35 < t <= 36), 4),
+    (lambda t: 37.5 <= t <= 37.9, 1),
 ]
 
 # Systolic Blood Pressure (lower is worse)
@@ -95,20 +132,23 @@ SBP_TIERS = [
 # ─── LACTATE TIERS ────────────────────────────────────────────────────────────
 LACTATE_TIERS = [
     (lambda l: l >= 4.0, 15),
-    (lambda l: 2.0 <= l <= 3.9, 10),
+    (lambda l: 3.0 <= l <= 3.9, 12),
+    (lambda l: 2.0 <= l <= 2.9, 10),
     (lambda l: 1.5 <= l <= 1.9, 5),
 ]
 
 # ─── SOFA TIERS ───────────────────────────────────────────────────────────────
 SOFA_TIERS = [
     (lambda s: s >= 8, 20),
-    (lambda s: 5 <= s <= 7, 15),
-    (lambda s: 2 <= s <= 4, 10),
+    (lambda s: 6 <= s <= 7, 20),
+    (lambda s: s == 5, 18),
+    (lambda s: 3 <= s <= 4, 10),
+    (lambda s: s == 2, 7),
     (lambda s: s == 1, 5),
 ]
 
 # ─── PENALTY RULES ────────────────────────────────────────────────────────────
-PENALTY_MISSING_CRITICAL_THRESHOLD = 3   # if >= 3 critical inputs missing → -5
+PENALTY_MISSING_CRITICAL_THRESHOLD = 4   # if >= 4 critical inputs missing → -5
 PENALTY_MISSING_CRITICAL_POINTS = 5
 PENALTY_MISSING_LACTATE = 3
 PENALTY_MISSING_MENTAL_STATUS = 2
@@ -118,10 +158,10 @@ CRITICAL_INPUT_FIELDS = ["temperature", "heartRate", "respRate", "sbp", "sofaSco
 
 # ─── CLASSIFICATION RANGES (output labels derived from score) ────────────────
 CLASSIFICATION_RANGES = [
-    (0,  20,  "Not Suspected",          "Low"),
-    (21, 45,  "Suspected Sepsis",       "Weak"),
-    (46, 70,  "Moderate/Early Sepsis",  "Moderate"),
-    (71, 85,  "Severe Sepsis",          "Strong"),
+    (0,  22,  "Not Suspected",          "Low"),
+    (23, 45,  "Suspected Sepsis",       "Weak"),
+    (46, 69,  "Moderate/Early Sepsis",  "Moderate"),
+    (70, 85,  "Severe Sepsis",          "Strong"),
     (86, 100, "Septic Shock Pattern",   "Critical"),
 ]
 
@@ -137,10 +177,14 @@ CLINICAL_BOUNDS = {
 
 # ─── RECOGNIZED INDICATOR LIST ───────────────────────────────────────────────
 SEPSIS_INDICATORS = [
-    "fever", "confusion", "hypotension", "altered mental status",
+    "fever", "mild fever", "confusion", "hypotension", "altered mental status",
     "tachycardia", "chills", "fatigue", "tachypnea",
     "decreased urine output", "diaphoresis", "rigors", "nausea",
     "weak pulse", "pallor", "hypothermia", "infection signs",
+    "cough", "headache", "dizziness", "weakness", "restlessness",
+    "cold extremities", "sore throat", "shortness of breath",
+    "body ache", "muscle ache", "palpitations", "loss of appetite",
+    "back pain", "irritability", "purple aura",
 ]
 
 # ─── ABBREVIATION MAP ────────────────────────────────────────────────────────
@@ -164,3 +208,21 @@ NON_CRITICAL_INDICATORS = {
 CRITICAL_INDICATORS = {
     "hypotension", "altered mental status", "elevated lactate",
 }
+
+# When every reported symptom is in this set, skip the "missing mental status" penalty
+# (low-acuity URI / constitutional presentations).
+SOFT_ACUITY_SYMPTOMS = frozenset({
+    "mild fever",
+    "fatigue",
+    "headache",
+    "cough",
+    "sore throat",
+    "nausea",
+    "dizziness",
+    "body ache",
+    "muscle ache",
+    "back pain",
+    "loss of appetite",
+    "irritability",
+    "purple aura",
+})
