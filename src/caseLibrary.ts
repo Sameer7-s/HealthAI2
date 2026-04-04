@@ -236,7 +236,13 @@ export interface Validate100SpecResponse {
   total: number;
   passed: number;
   failed: number;
-  failures: { caseId: number; expected: string; got: string; score: number }[];
+  failures: {
+    caseId: number;
+    expectedLabel: string;
+    gotLabel: string;
+    expectedScore: number | null;
+    gotScore: number;
+  }[];
 }
 
 export async function validate100SpecCases(): Promise<Validate100SpecResponse> {

@@ -7,7 +7,11 @@ from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
 from fastapi.middleware.cors import CORSMiddleware
 from server.sepsis_engine import evaluate_sepsis
-from server.sepsis_spec_100_cases import SEPSIS_SPEC_100_CASES, build_spec_payload
+from server.sepsis_spec_100_cases import (
+    SEPSIS_SPEC_100_CASES,
+    SEPSIS_SPEC_EXPECTED_SCORES,
+    build_spec_payload,
+)
 from server.scoring_config import (
     DEMO_LOCK,
     SYMPTOM_WEIGHTS,
@@ -62,14 +66,18 @@ def api_evaluate_sepsis(req: EvaluationRequest):
 def api_validate_100_spec():
     """Run all 100 locked spec cases through the same engine as /api/evaluate-sepsis."""
     failures = []
-    for cid, syms, vit, exp in SEPSIS_SPEC_100_CASES:
+    for cid, syms, vit, exp_label in SEPSIS_SPEC_100_CASES:
         r = evaluate_sepsis(build_spec_payload(syms, vit))
-        if r["label"] != exp:
+        exp_score = SEPSIS_SPEC_EXPECTED_SCORES.get(cid)
+        if r["label"] != exp_label or (
+            exp_score is not None and r["score"] != exp_score
+        ):
             failures.append({
                 "caseId": cid,
-                "expected": exp,
-                "got": r["label"],
-                "score": r["score"],
+                "expectedLabel": exp_label,
+                "gotLabel": r["label"],
+                "expectedScore": exp_score,
+                "gotScore": r["score"],
             })
     n_fail = len(failures)
     return {

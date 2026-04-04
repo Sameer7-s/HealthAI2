@@ -1,6 +1,20 @@
 """100-case sepsis spec fixtures — shared by pytest and /api/validate-100-spec."""
 from typing import Any, Dict, List
 
+# Locked expected scores (0–100) for each case — regression guard alongside labels.
+SEPSIS_SPEC_EXPECTED_SCORES: Dict[int, int] = {
+    1: 85, 2: 46, 3: 20, 4: 94, 5: 2, 6: 46, 7: 14, 8: 72, 9: 34, 10: 89,
+    11: 13, 12: 63, 13: 82, 14: 1, 15: 35, 16: 74, 17: 24, 18: 59, 19: 83, 20: 100,
+    21: 7, 22: 46, 23: 42, 24: 69, 25: 19, 26: 55, 27: 85, 28: 62, 29: 87, 30: 15,
+    31: 47, 32: 77, 33: 0, 34: 79, 35: 80, 36: 48, 37: 41, 38: 64, 39: 53, 40: 98,
+    41: 12, 42: 63, 43: 73, 44: 17, 45: 93, 46: 33, 47: 30, 48: 53, 49: 75, 50: 55,
+    51: 10, 52: 55, 53: 79, 54: 30, 55: 70, 56: 5, 57: 46, 58: 87, 59: 17, 60: 67,
+    61: 80, 62: 75, 63: 15, 64: 37, 65: 77, 66: 67, 67: 56, 68: 45, 69: 65, 70: 98,
+    71: 8, 72: 64, 73: 57, 74: 86, 75: 10, 76: 82, 77: 6, 78: 53, 79: 84, 80: 100,
+    81: 17, 82: 29, 83: 46, 84: 73, 85: 2, 86: 77, 87: 68, 88: 86, 89: 12, 90: 98,
+    91: 1, 92: 70, 93: 73, 94: 49, 95: 79, 96: 54, 97: 93, 98: 6, 99: 57, 100: 100,
+}
+
 SEPSIS_SPEC_100_CASES = [
     (1, ["Hypotension", "Tachycardia", "Chills", "Altered Mental Status", "Fever"], {"temperature": 35, "heart_rate": 120, "resp_rate": 50, "sbp": 80, "sofa": 8, "lactate": 2}, "Severe Sepsis"),
     (2, ["Fever", "Cough", "Fatigue", "Tachycardia"], {"temperature": 38, "heart_rate": 105, "resp_rate": 22, "sbp": 100, "sofa": 4, "lactate": 1.5}, "Moderate/Early Sepsis"),

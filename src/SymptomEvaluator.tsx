@@ -327,7 +327,8 @@ export default function SymptomEvaluator() {
                   <ul className="mt-1.5 list-disc pl-4 space-y-0.5 opacity-90">
                     {specRun.failures.slice(0, 8).map((f) => (
                       <li key={f.caseId}>
-                        Case {f.caseId}: expected &quot;{f.expected}&quot;, got &quot;{f.got}&quot; (score {f.score})
+                        Case {f.caseId}: label &quot;{f.expectedLabel}&quot; → &quot;{f.gotLabel}&quot;;
+                        score {f.expectedScore ?? '—'} → {f.gotScore}
                       </li>
                     ))}
                     {specRun.failures.length > 8 && (
